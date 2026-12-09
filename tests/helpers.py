@@ -3,6 +3,29 @@
 from pathlib import Path
 
 from forgeline.domain import RunOutcome, Usage
+from forgeline.sandbox.base import ExecResult
+
+
+class RecordingSandbox:
+    """A sandbox that runs nothing: records each ``(argv, timeout_s)`` and returns a fixed result."""
+
+    def __init__(self, result: ExecResult = ExecResult(0, "ok\n", "", False)) -> None:
+        self.result = result
+        self.calls: list[tuple[list[str], int]] = []
+        self.root = Path(".")
+
+    def exec(self, argv: list[str], timeout_s: int) -> ExecResult:
+        self.calls.append((argv, timeout_s))
+        return self.result
+
+    def close(self) -> None:
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
 
 def write(path: Path, text: str) -> Path:
