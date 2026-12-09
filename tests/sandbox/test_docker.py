@@ -45,10 +45,10 @@ def test_git_works_on_the_bind_mount(tmp_path, cfg):
 
 def test_context_manager_removes_container_on_exception(tmp_path, cfg):
     sb = box(tmp_path, cfg)
-    with pytest.raises(RuntimeError):
-        with sb:
-            raise RuntimeError("boom")
-    names = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}"], capture_output=True, text=True).stdout
+    with pytest.raises(RuntimeError), sb:
+        raise RuntimeError("boom")
+    ps = ["docker", "ps", "-a", "--format", "{{.Names}}"]
+    names = subprocess.run(ps, capture_output=True, text=True, check=False).stdout
     assert sb.container_name not in names
 
 
