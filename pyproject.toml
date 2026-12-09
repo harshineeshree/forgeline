@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "forgeline"
+version = "0.1.0"
+description = "A small agentic software factory: spec in, gated and risk-scored pull request out."
+requires-python = ">=3.12"
+dependencies = [
+  "anthropic>=1.0,<2",
+  "pydantic>=2.7",
+  "pandas>=2.2",
+  "matplotlib>=3.9",
+  "streamlit>=1.40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.8"]
+bench = ["fastapi", "httpx"]
+calib = ["scikit-learn>=1.5"]
+
+[project.scripts]
+forgeline = "forgeline.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/forgeline"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = [
+  "docker: needs a running Docker daemon",
+  "live: calls the Anthropic API and costs money",
+]
+addopts = "-m 'not docker and not live'"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

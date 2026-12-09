@@ -1,0 +1,75 @@
+# Forgeline factory configuration.
+# Every value below is the built-in default; uncomment a line to change it.
+# Any key can also be overridden per run: `forgeline run --set pipeline.planner=false`.
+
+# model = "claude-opus-5-5"
+# max_tokens = 16000
+# run_budget_usd = 5.0
+# runs_dir = "runs"
+# db_path = "runs/forgeline.db"
+
+# [roles.planner]
+# effort = "high"        # low | medium | high | xhigh | max
+# max_turns = 15
+# [roles.tester]
+# effort = "high"
+# max_turns = 30
+# [roles.coder]
+# effort = "high"
+# max_turns = 40
+# [roles.reviewer]
+# effort = "high"
+# max_turns = 15
+
+# [pipeline]
+# planner = true
+# tester_first = true
+# reviewer = true
+# holdout_feedback = "criteria"   # criteria | none
+# max_attempts = 3
+# feedback_max_chars = 8000
+# incident_loop = false
+
+# [risk]
+# threshold = 0.35
+# sensitive_globs = ["app/auth*", "app/security*", "requirements*.txt", "pyproject.toml", ".github/*", "Dockerfile", "app/config.py"]
+# [risk.weights]
+# lines = 0.20
+# files = 0.10
+# coverage_gap = 0.25
+# semgrep_warnings = 0.15
+# reviewer_major = 0.15
+# attempts = 0.15
+
+# [merge]
+# auto_merge = true
+# require_holdout = true
+
+# [sandbox]
+# kind = "docker"        # docker | local (local is NOT isolated; tests only)
+# image = "forgeline-sandbox:latest"
+# memory = "2g"
+# cpus = "2"
+# pids_limit = 256
+# exec_timeout_s = 120
+# test_timeout_s = 300
+# bash_allowlist = ["python", "pytest", "ruff", "ls", "cat", "grep", "find", "head", "tail", "wc", "git"]
+
+# [security]
+# enabled = true
+# semgrep_image = "semgrep/semgrep:latest"
+# trivy_image = "aquasec/trivy:latest"
+# syft_image = "anchore/syft:latest"
+# semgrep_config = "p/python"
+
+# [target]
+# repo_url = "https://github.com/<you>/ledgerlite.git"
+# base_ref = "main"
+# package = "app"
+# tests_dir = "tests"
+
+# [pricing.claude-opus-5-5]   # USD per 1M tokens
+# input = 4.00
+# output = 20.00
+# cache_read = 0.20
+# cache_write = 5.00
