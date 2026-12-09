@@ -37,3 +37,8 @@ def test_config_hash_is_stable_and_sensitive():
     assert config_hash(load_config()) == config_hash(load_config())
     assert config_hash(load_config()) != config_hash(load_config(overrides={"pipeline.reviewer": False}))
     assert len(config_hash(load_config())) == 12
+
+
+def test_override_through_a_scalar_is_a_type_error():
+    with pytest.raises(TypeError, match="model"):
+        load_config(overrides={"model.name": "x"})

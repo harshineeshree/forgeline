@@ -168,7 +168,7 @@ def _set_dotted(data: dict[str, Any], dotted_key: str, value: Any) -> None:
     for part in parents:
         node = node.setdefault(part, {})
         if not isinstance(node, dict):
-            raise ValueError(f"cannot override {dotted_key!r}: {part!r} is not a table")
+            raise TypeError(f"cannot override {dotted_key!r}: {part!r} is not a table")
     node[leaf] = value
 
 

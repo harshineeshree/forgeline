@@ -32,6 +32,7 @@ class LocalSandbox:
         try:
             proc = subprocess.run(
                 argv,
+                check=False,
                 cwd=self.root,
                 env=env,
                 capture_output=True,
