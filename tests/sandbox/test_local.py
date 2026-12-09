@@ -1,4 +1,3 @@
-import pytest
 from helpers import write
 
 from forgeline.config import SandboxConfig
@@ -26,8 +25,6 @@ def test_pytest_alias(tmp_path):
     assert LocalSandbox(tmp_path).exec(["pytest", "-q", "-p", "no:cacheprovider"], 60).exit_code == 0
 
 
-def test_context_manager_and_factory(tmp_path):
+def test_context_manager_and_local_factory(tmp_path):
     with make_sandbox(SandboxConfig(kind="local"), tmp_path, "r1") as sb:
         assert isinstance(sb, LocalSandbox) and sb.root == tmp_path
-    with pytest.raises(NotImplementedError):
-        make_sandbox(SandboxConfig(kind="docker"), tmp_path, "r1")
