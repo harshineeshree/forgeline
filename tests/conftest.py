@@ -1,4 +1,7 @@
+import subprocess
+
 import pytest
+from helpers import write
 
 from forgeline.config import load_config
 from forgeline.domain import AcceptanceCriterion, TaskSpec
@@ -27,3 +30,27 @@ def task():
             AcceptanceCriterion(id="AC2", text="multiply accepts floats"),
         ],
     )
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+
+
+@pytest.fixture
+def origin_repo(tmp_path):
+    """A small app repo on `main`: app/calc.py with add(), one passing test, LF line endings."""
+    repo = tmp_path / "origin"
+    write(repo / "app" / "__init__.py", "")
+    write(repo / "app" / "calc.py", "def add(a, b):\n    return a + b\n")
+    write(repo / "tests" / "test_calc.py", "from app.calc import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n")
+    write(
+        repo / "pyproject.toml",
+        '[tool.pytest.ini_options]\npythonpath = ["."]\n\n[tool.coverage.run]\nrelative_files = true\n',
+    )
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "config", "core.autocrlf", "false")
+    _git(repo, "config", "user.name", "Test User")
+    _git(repo, "config", "user.email", "test@example.com")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "init")
+    return repo
