@@ -5,7 +5,7 @@ from __future__ import annotations
 
 def _normalise(key: str) -> str:
     key = key.replace("\\", "/")
-    return key[len("/workspace/") :] if key.startswith("/workspace/") else key
+    return key.removeprefix("/workspace/")
 
 
 def diff_coverage(added_lines: dict[str, set[int]], coverage_json: dict, package: str) -> float:
