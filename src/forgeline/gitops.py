@@ -41,7 +41,7 @@ class Workspace:
 
     @classmethod
     def prepare(cls, repo_url: str, base_ref: str, dest: Path, branch: str) -> Workspace:
-        dest = Path(dest)
+        dest = Path(dest).resolve()  # git clone runs in dest.parent: a relative dest would nest inside it
         dest.parent.mkdir(parents=True, exist_ok=True)
         run_git(
             ["clone", "--quiet", "--config", "core.autocrlf=false", "--branch", base_ref, repo_url, str(dest)],

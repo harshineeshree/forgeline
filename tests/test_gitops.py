@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from helpers import write
 
@@ -89,3 +91,11 @@ def test_tree_lists_tracked_files_to_depth(origin_repo, tmp_path):
 def test_run_git_raises_with_stderr(tmp_path):
     with pytest.raises(GitError, match="rev-parse"):
         run_git(["rev-parse", "HEAD"], tmp_path)
+
+
+def test_prepare_with_a_relative_destination(origin_repo, tmp_path, monkeypatch):
+    """The default runs_dir is relative ("runs"): the clone must land at dest, not dest.parent/dest."""
+    monkeypatch.chdir(tmp_path)
+    ws = Workspace.prepare(str(origin_repo), "main", Path("runs") / "r1" / "workspace", "forgeline/r1")
+    assert ws.path == (tmp_path / "runs" / "r1" / "workspace").resolve() and ws.path.is_absolute()
+    assert (ws.path / "app" / "calc.py").is_file() and not (tmp_path / "runs" / "r1" / "runs").exists()

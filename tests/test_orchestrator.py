@@ -163,3 +163,13 @@ def test_new_run_id_and_pr_body(task):
     body = pr_body(task, gates, None, Usage(input_tokens=1200, output_tokens=300, cost_usd=0.5), rid)
     assert "- [x] AC1: multiply returns the product of two integers" in body
     assert "| visible_tests | pass | 3/3 passed |" in body and "$0.50" in body and rid in body
+
+
+def test_run_with_default_relative_paths(env, tmp_path, monkeypatch):
+    """forgeline.toml's defaults are relative (runs/, runs/forgeline.db): a whole run must work with them."""
+    monkeypatch.chdir(tmp_path)
+    scripts = {"planner": planner_ok(), "tester": tester_writes(), "coder": coder_writes(GOOD_IMPL),
+               "reviewer": reviewer()}  # fmt: skip
+    out, _, _ = env(scripts, runs_dir="runs", db_path="runs/forgeline.db")
+    assert (out.status, out.decision, out.prod_pass_rate) == ("done", "auto_merge", 1.0)
+    assert (tmp_path / "runs" / out.run_id / "artifacts" / "diff.patch").is_file()
