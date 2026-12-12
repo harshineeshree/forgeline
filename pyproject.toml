@@ -42,3 +42,5 @@ addopts = "-m 'not live and not net'"
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+# Benchmark tasks are ledgerlite code (its `app` package is first-party there); they follow ledgerlite's config.
+extend-exclude = ["bench/tasks"]
