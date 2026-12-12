@@ -1,0 +1,21 @@
+id = "T07"
+title = "Sort the expense list"
+description = '''Let clients sort GET /expenses by amount or by date, in either direction.'''
+difficulty = "easy"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /expenses?sort=amount orders expenses by amount, smallest first; ?sort=date orders them by date, earliest first.'''
+
+[[criteria]]
+id = "AC2"
+text = '''order=desc reverses the direction; order=asc is the default.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Expenses that tie on the sort key stay in creation order, in either direction.'''
+
+[[criteria]]
+id = "AC4"
+text = '''Without sort the list stays in creation order. A sort other than "amount" or "date", or an order other than "asc" or "desc", returns status 422.'''

@@ -1,0 +1,21 @@
+id = "T04"
+title = "Currency on expenses"
+description = '''Record which currency each expense was paid in. Only Indian rupees, US dollars and euros are supported.'''
+difficulty = "easy"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /expenses accepts a "currency" of "INR", "USD" or "EUR" and returns it; GET /expenses and GET /expenses/{id} include it.'''
+
+[[criteria]]
+id = "AC2"
+text = '''When no currency is given it is "INR".'''
+
+[[criteria]]
+id = "AC3"
+text = '''Any other currency value, including lower-case codes such as "usd" and null, is rejected with status 422 and nothing is stored.'''
+
+[[criteria]]
+id = "AC4"
+text = '''The currency is stored in the database: a new app on the same database file returns it.'''

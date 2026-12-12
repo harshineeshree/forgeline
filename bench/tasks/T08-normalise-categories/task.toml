@@ -1,0 +1,21 @@
+id = "T08"
+title = "Normalise category names"
+description = '''People type categories inconsistently ("food", " Food ", "FOOD"), which splits one category into several. Normalise the name when an expense is created.'''
+difficulty = "easy"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''On create the category is normalised: surrounding whitespace is removed, each inner run of whitespace becomes one space, and each word gets an upper-case first letter with the rest of the word lower-case ("  eating   OUT " becomes "Eating Out").'''
+
+[[criteria]]
+id = "AC2"
+text = '''The normalised name is what GET /expenses, GET /expenses/{id}, GET /categories and the summary's by_category show.'''
+
+[[criteria]]
+id = "AC3"
+text = '''A category that is empty or only whitespace is rejected with status 422.'''
+
+[[criteria]]
+id = "AC4"
+text = '''Names that differ only in letter case or spacing count as one category in GET /categories and in the summary.'''

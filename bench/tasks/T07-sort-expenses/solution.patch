@@ -1,0 +1,21 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..5043c49 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -36,8 +36,14 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+         return Expense(id=new_id, **body.model_dump())
+ 
+     @app.get("/expenses")
+-    def list_expenses() -> list[Expense]:
+-        return [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
++    def list_expenses(
++        sort: str | None = Query(None, pattern="^(amount|date)$"),
++        order: str = Query("asc", pattern="^(asc|desc)$"),
++    ) -> list[Expense]:
++        expenses = [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
++        if sort is not None:  # list.sort is stable, also with reverse=True, so ties keep creation order
++            expenses.sort(key=lambda e: getattr(e, sort), reverse=order == "desc")
++        return expenses
+ 
+     @app.get("/expenses/{expense_id}")
+     def get_expense(expense_id: int) -> Expense:

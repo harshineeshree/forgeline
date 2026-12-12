@@ -1,0 +1,17 @@
+id = "T06"
+title = "Health endpoint"
+description = '''Add GET /health for uptime monitoring. It reports that the service is up, which version is running, and how many expenses are stored.'''
+difficulty = "easy"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /health returns status 200 with "status": "ok".'''
+
+[[criteria]]
+id = "AC2"
+text = '''The response's "version" is the FastAPI app's version string (currently "0.1.0").'''
+
+[[criteria]]
+id = "AC3"
+text = '''The response's "expenses" is the number of stored expenses: 0 for a new app, going up on create and down on delete.'''

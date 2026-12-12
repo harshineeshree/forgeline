@@ -1,0 +1,21 @@
+id = "T03"
+title = "Filter expenses by category"
+description = '''Add a category filter to the expense list so people can see, for example, only their Food expenses.'''
+difficulty = "easy"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /expenses?category=<name> returns only the expenses in that category, in creation order.'''
+
+[[criteria]]
+id = "AC2"
+text = '''The category match ignores letter case: ?category=food matches expenses in "Food".'''
+
+[[criteria]]
+id = "AC3"
+text = '''Without the parameter, GET /expenses still returns every expense in creation order.'''
+
+[[criteria]]
+id = "AC4"
+text = '''A category with no expenses returns status 200 and an empty list.'''

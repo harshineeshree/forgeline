@@ -1,0 +1,19 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..2403a05 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -36,8 +36,12 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+         return Expense(id=new_id, **body.model_dump())
+ 
+     @app.get("/expenses")
+-    def list_expenses() -> list[Expense]:
+-        return [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
++    def list_expenses(category: str | None = None) -> list[Expense]:
++        if category is None:
++            rows = db.query("SELECT * FROM expenses ORDER BY id")
++        else:
++            rows = db.query("SELECT * FROM expenses WHERE category = ? COLLATE NOCASE ORDER BY id", (category,))
++        return [_expense(r) for r in rows]
+ 
+     @app.get("/expenses/{expense_id}")
+     def get_expense(expense_id: int) -> Expense:

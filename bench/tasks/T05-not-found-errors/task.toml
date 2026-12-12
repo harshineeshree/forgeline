@@ -1,0 +1,17 @@
+id = "T05"
+title = "Clear 404 errors for missing expenses"
+description = '''Requests for an expense that does not exist should get a 404 with a JSON error body that clients can show to people. Deleting a missing expense currently pretends to succeed.'''
+difficulty = "easy"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /expenses/{id} for an id that does not exist returns status 404 with the JSON body {"error": "not_found", "message": "expense <id> not found"}.'''
+
+[[criteria]]
+id = "AC2"
+text = '''DELETE /expenses/{id} for an id that does not exist returns status 404 with the same body.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Deleting an existing expense still returns 204 and removes it; deleting it a second time returns the 404 error.'''

@@ -1,0 +1,28 @@
+diff --git a/app/models.py b/app/models.py
+index 408e412..4529d60 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -2,7 +2,7 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ 
+-from pydantic import BaseModel
++from pydantic import BaseModel, field_validator
+ 
+ 
+ class ExpenseIn(BaseModel):
+@@ -11,6 +11,14 @@ class ExpenseIn(BaseModel):
+     date: dt.date
+     description: str = ""
+ 
++    @field_validator("category")
++    @classmethod
++    def _normalise_category(cls, value: str) -> str:
++        words = value.split()
++        if not words:
++            raise ValueError("category must not be blank")
++        return " ".join(w[:1].upper() + w[1:].lower() for w in words)
++
+ 
+ class Expense(ExpenseIn):
+     id: int

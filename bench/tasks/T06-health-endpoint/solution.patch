@@ -1,0 +1,16 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..9d20b3a 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -51,6 +51,11 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+         db.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+         return Response(status_code=204)
+ 
++    @app.get("/health")
++    def health() -> dict:
++        count = db.query("SELECT COUNT(*) AS n FROM expenses")[0]["n"]
++        return {"status": "ok", "version": app.version, "expenses": count}
++
+     @app.get("/categories")
+     def categories() -> list[str]:
+         return [r["category"] for r in db.query("SELECT DISTINCT category FROM expenses ORDER BY category")]

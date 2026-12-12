@@ -1,0 +1,18 @@
+diff --git a/app/models.py b/app/models.py
+index 408e412..a317497 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -2,11 +2,11 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ 
+-from pydantic import BaseModel
++from pydantic import BaseModel, Field
+ 
+ 
+ class ExpenseIn(BaseModel):
+-    amount: float
++    amount: float = Field(gt=0, le=1_000_000)
+     category: str
+     date: dt.date
+     description: str = ""

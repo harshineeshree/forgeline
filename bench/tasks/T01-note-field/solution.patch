@@ -1,0 +1,58 @@
+diff --git a/app/db.py b/app/db.py
+index f624045..ec747b1 100644
+--- a/app/db.py
++++ b/app/db.py
+@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS expenses (
+     amount_cents INTEGER NOT NULL,
+     category TEXT NOT NULL,
+     date TEXT NOT NULL,
+-    description TEXT NOT NULL DEFAULT ''
++    description TEXT NOT NULL DEFAULT '',
++    note TEXT
+ );
+ """
+ 
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..27eb4a0 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -19,6 +19,7 @@ def _expense(row: sqlite3.Row) -> Expense:
+         category=row["category"],
+         date=row["date"],
+         description=row["description"],
++        note=row["note"],
+     )
+ 
+ 
+@@ -30,8 +31,8 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+     @app.post("/expenses", status_code=201)
+     def create_expense(body: ExpenseIn) -> Expense:
+         new_id = db.execute(
+-            "INSERT INTO expenses (amount_cents, category, date, description) VALUES (?, ?, ?, ?)",
+-            (to_cents(body.amount), body.category, body.date.isoformat(), body.description),
++            "INSERT INTO expenses (amount_cents, category, date, description, note) VALUES (?, ?, ?, ?, ?)",
++            (to_cents(body.amount), body.category, body.date.isoformat(), body.description, body.note),
+         )
+         return Expense(id=new_id, **body.model_dump())
+ 
+diff --git a/app/models.py b/app/models.py
+index 408e412..aca53c3 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -2,7 +2,7 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ 
+-from pydantic import BaseModel
++from pydantic import BaseModel, Field
+ 
+ 
+ class ExpenseIn(BaseModel):
+@@ -10,6 +10,7 @@ class ExpenseIn(BaseModel):
+     category: str
+     date: dt.date
+     description: str = ""
++    note: str | None = Field(default=None, max_length=200)
+ 
+ 
+ class Expense(ExpenseIn):

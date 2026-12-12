@@ -1,0 +1,21 @@
+id = "T02"
+title = "Validate expense amounts"
+description = '''Reject expenses whose amount is not positive or is implausibly large, so typos do not end up in the ledger.'''
+difficulty = "easy"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /expenses rejects an amount of 0 or less with status 422.'''
+
+[[criteria]]
+id = "AC2"
+text = '''POST /expenses rejects an amount greater than 1,000,000 with status 422.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Amounts from 0.01 up to and including 1,000,000 are accepted with status 201.'''
+
+[[criteria]]
+id = "AC4"
+text = '''A rejected expense is not stored.'''
