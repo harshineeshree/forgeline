@@ -90,9 +90,19 @@ def test_parallel_tool_results_in_one_message(tmp_path, cfg):
 def test_transcript_has_one_event_per_turn(tmp_path, cfg):
     agent(tmp_path, cfg, [fake_tool_call(*VIEW), fake_tool_call(*SUBMIT)])
     lines = (tmp_path / ".forgeline" / "t.jsonl").read_text(encoding="utf-8").splitlines()
-    events = [json.loads(line) for line in lines]
+    events = [json.loads(line) for line in lines if "content" in json.loads(line)]
     assert [e["turn"] for e in events] == [1, 2] and events[1]["content"][0]["name"] == "submit_change"
     assert events[0]["usage"]["cost_usd"] == pytest.approx(0.01)
+
+
+def test_transcript_records_tool_results_after_the_turn(tmp_path, cfg):
+    agent(tmp_path, cfg, [fake_tool_call(*VIEW), fake_tool_call(*SUBMIT)])
+    events = [
+        json.loads(line) for line in (tmp_path / ".forgeline" / "t.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert ["content" in e for e in events] == [True, False, True]
+    results = events[1]
+    assert (results["turn"], results["tool_results"][0]["type"]) == (1, "tool_result")
 
 
 @pytest.mark.live

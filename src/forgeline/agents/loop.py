@@ -123,5 +123,6 @@ def run_agent(
             result = toolbox.dispatch(tool_use.name, tool_use.input)
             results.append(_tool_result(tool_use.id, result.content, result.is_error))
         messages.append({"role": "user", "content": results})
+        transcript.write({"role": role, "turn": turn, "tool_results": results})
 
     return AgentResult(role=role, status="turn_limit", output=None, usage=usage, turns=max_turns)
