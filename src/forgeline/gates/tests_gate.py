@@ -67,6 +67,8 @@ def run_pytest(
     timeout_s: int,
     cov_package: str | None = None,
     cov_json_rel: str | None = None,
+    python_flags: tuple[str, ...] = (),
+    pytest_args: tuple[str, ...] = (),
 ) -> PytestRun:
     junit = sandbox.root / junit_rel
     junit.parent.mkdir(parents=True, exist_ok=True)
@@ -74,7 +76,17 @@ def run_pytest(
     for path in stale:  # never read a report left over from an earlier run
         path.unlink(missing_ok=True)
 
-    argv = ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={junit_rel}"]
+    argv = [
+        "python",
+        *python_flags,
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        f"--junitxml={junit_rel}",
+        *pytest_args,
+    ]
     if cov_package and cov_json_rel:
         argv += [f"--cov={cov_package}", f"--cov-report=json:{cov_json_rel}"]
     r = sandbox.exec([*argv, *targets], timeout_s)
