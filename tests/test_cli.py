@@ -83,7 +83,8 @@ def test_task_run_prints_outcome_json_and_publishes_locally(tmp_path, factory_st
     assert factory_stub.cfg.pipeline.max_attempts == 2
     assert isinstance(factory_stub.deps.publisher, LocalPublisher)
     assert factory_stub.task.holdout_dir == tmp_path / "T01" / "holdout"
-    assert "no API keys or tokens" in err
+    # honest: environment secrets are hidden, but code the agent runs can read any file you can
+    assert "keys and tokens in your environment are hidden" in err and "files you can read are not" in err
 
 
 def test_task_run_without_repo_url_exits(tmp_path, factory_stub):

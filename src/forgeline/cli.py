@@ -30,7 +30,10 @@ from forgeline.sandbox import LocalSandbox
 from forgeline.store import RunStore
 
 DEFAULT_CONFIG = Path("forgeline.toml")
-HOST_NOTICE = "note: agent commands run on this machine, not in a container; they see no API keys or tokens"
+HOST_NOTICE = (
+    "note: agent commands run on this machine as you, not in a container; API keys and tokens in your "
+    "environment are hidden from them, but files you can read are not"
+)
 
 Check = tuple[str, Callable[[], str]]
 

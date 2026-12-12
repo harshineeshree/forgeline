@@ -2,8 +2,10 @@
 
 Not a security boundary: code the agent writes runs with the user's privileges. What this layer
 guarantees is narrower: every command starts in the workspace, is killed at its timeout, and sees
-an allowlisted environment, so API keys, GitHub tokens and cloud credentials never reach it. The
-bash tool's command allowlist and the editor's path checks are the other two layers.
+an allowlisted environment, so API keys and tokens held in environment variables are not passed on.
+Credentials stored in files the user can read (the gh CLI's token, a git credential store) remain
+readable by code the agent runs. The bash tool's command allowlist and the editor's path checks are
+the other two layers.
 """
 
 from __future__ import annotations

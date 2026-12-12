@@ -49,14 +49,15 @@ Four Claude agents (Planner, Tester, Coder, Reviewer) do the work. Plain Python 
 
 Forgeline runs agent commands **on your machine, without a container**, as your user. The guards are:
 
-- **Clean environment:** agent commands see only an allowlist of environment variables, so API keys and GitHub tokens never reach them.
+- **Clean environment:** agent commands get only an allowlist of environment variables, so API keys and tokens set in your environment are not passed to them.
 - **Least-privilege tools:** editor paths are confined to the workspace (never `.git`); bash takes an executable allowlist, runs argv without a shell and rejects shell operators; `git` allows only `diff`, `status`, `log` and `show`. Every command has a timeout.
 - **No merge authority for agents:** no agent has a git-write, push or merge tool. Only orchestrator code merges, and on GitHub only the head commit the gates checked.
-- **Hidden tests stay hidden:** holdout suites never enter the target repository, the agent workspace or any prompt.
+- **Hidden tests stay hidden and can't be switched off:** holdout suites never enter the target repository, the agent workspace or any prompt. They run with isolated pytest (`python -I`, a Forgeline-written config, conftest files only from the suite), so nothing the agent writes (a `conftest.py`, pytest settings, a planted `pytest.py`) can change their result, and a skipped hidden test counts as a failure.
+- **Only the base branch is cloned:** other branches and tags of the target stay unreadable to agents.
 - **Scanners can't be switched off by the code they scan:** they run in isolated mode (`python -I`) so a planted module cannot replace them, and they ignore `# nosec` and allowlist comments.
 - **Budgets:** a USD ceiling per run (default $5), turn limits per role, and a required `--max-usd` for benchmark sweeps.
 
-Because `python` is on the allowlist, an agent can run arbitrary code with your permissions. Run Forgeline on a machine or account where that is acceptable.
+Because `python` is on the allowlist, an agent can run arbitrary code with your permissions, including reading any file your user can read, such as the `gh` CLI's stored token or a git credential store. Run Forgeline on a machine or account where that is acceptable.
 
 ## Results
 
