@@ -1,62 +1,9 @@
 import pytest
 from fixtures.scripts import GOOD_IMPL, HARDCODED_IMPL, TEST_FILE, coder_writes, planner_ok, reviewer, tester_writes
-from helpers import write
 
-from forgeline.config import load_config
-from forgeline.domain import AcceptanceCriterion, GateResult, TaskSpec, Usage
-from forgeline.llm.fake import FakeLLM, fake_tool_call
-from forgeline.orchestrator import Factory, FactoryDeps, new_run_id, pr_body
-from forgeline.publish import LocalPublisher
-from forgeline.sandbox import LocalSandbox
-from forgeline.store import RunStore
-
-
-@pytest.fixture
-def env(tmp_path, origin_repo, cfg):
-    hold = tmp_path / "holdout"
-    write(
-        hold / "gate" / "test_t00_gate.py",
-        "from app.calc import multiply\n\n\n"
-        "def test_ac1_multiply_ints():\n    assert multiply(4, 5) == 20\n\n\n"
-        "def test_ac2_multiply_floats():\n    assert multiply(2.5, 2) == 5.0\n",
-    )
-    write(
-        hold / "prod" / "test_t00_prod.py",
-        "from app.calc import multiply\n\n\n"
-        "def test_negative():\n    assert multiply(-2, 3) == -6\n\n\n"
-        "def test_zero():\n    assert multiply(0, 7) == 0\n",
-    )
-    t00 = TaskSpec(
-        task_id="T00",
-        title="Add multiply",
-        description="Add multiply(a, b) to app/calc.py.",
-        criteria=[
-            AcceptanceCriterion(id="AC1", text="multiply returns the product of two integers"),
-            AcceptanceCriterion(id="AC2", text="multiply accepts floats"),
-        ],
-        holdout_dir=hold,
-    )
-
-    def run(scripts, task=t00, **overrides):
-        c = load_config(
-            overrides={
-                "runs_dir": cfg.runs_dir,
-                "db_path": cfg.db_path,
-                "security.enabled": False,
-                **overrides,
-            }
-        )
-        store = RunStore(c.db_path)
-        fake = FakeLLM(scripts)
-        deps = FactoryDeps(
-            llm=fake,
-            store=store,
-            sandbox_factory=lambda root, name: LocalSandbox(root),
-            publisher=LocalPublisher(),
-        )
-        return Factory(c, deps).run(task, str(origin_repo)), fake, store
-
-    return run
+from forgeline.domain import GateResult, TaskSpec, Usage
+from forgeline.llm.fake import fake_tool_call
+from forgeline.orchestrator import new_run_id, pr_body
 
 
 def coder_prompts(fake):

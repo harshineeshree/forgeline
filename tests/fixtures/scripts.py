@@ -27,9 +27,11 @@ def planner_ok() -> list[LLMResponse]:
     return [fake_tool_call("submit_plan", plan)]
 
 
-def tester_writes(text: str = TEST_FILE) -> list[LLMResponse]:
-    submit = {"test_files": ["tests/test_mul.py"], "criteria_covered": ["AC1", "AC2"], "notes": ""}
-    return [fake_tool_calls(_create("tests/test_mul.py", text)), fake_tool_call("submit_tests", submit)]
+def tester_writes(
+    text: str = TEST_FILE, path: str = "tests/test_mul.py", covered: tuple[str, ...] = ("AC1", "AC2")
+) -> list[LLMResponse]:
+    submit = {"test_files": [path], "criteria_covered": list(covered), "notes": ""}
+    return [fake_tool_calls(_create(path, text)), fake_tool_call("submit_tests", submit)]
 
 
 tester_writes.__test__ = False  # its name starts with "test": stop pytest collecting it where it is imported

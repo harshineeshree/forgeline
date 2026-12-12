@@ -33,6 +33,7 @@ from forgeline.gates.holdout import holdout_gate, prod_check
 from forgeline.gates.security import SecurityReport
 from forgeline.gates.tests_gate import integrity_gate, red_check, visible_tests_gate
 from forgeline.gitops import GitError, Workspace, run_git
+from forgeline.incidents import incident_task, prod_failures_with_docs
 from forgeline.llm.base import LLM, LLMResponse
 from forgeline.publish import Publisher
 from forgeline.risk import extract_features, score_risk
@@ -119,6 +120,7 @@ class _Run:
     risk: RiskAssessment | None = None
     pr_url: str | None = None
     prod_pass_rate: float | None = None
+    prod_failed: list[str] = field(default_factory=list)
 
 
 class Factory:
@@ -192,6 +194,8 @@ class Factory:
                 parent_run_id=parent_run_id,
             )
             self.deps.store.finish_run(outcome)
+        if ws is not None and self._incident_due(r, status, decision, parent_run_id):
+            self._incident(r, task, ws, decision, experiment, rep)
         return outcome
 
     def _pipeline(self, r: _Run, task: TaskSpec, ws: Workspace, sb: Sandbox) -> Decision:
@@ -382,8 +386,32 @@ class Factory:
             r.run_dir / "scratch",
             self.cfg.sandbox.test_timeout_s,
         )
-        r.prod_pass_rate = rate
+        r.prod_pass_rate, r.prod_failed = rate, failed
         self._stage(r, "prod_check", "ok", {"pass_rate": rate, "failed": failed})
+
+    def _incident_due(self, r: _Run, status: str, decision: Decision, parent_run_id: str | None) -> bool:
+        """One level deep: only a delivered top-level run whose prod suite did not fully pass."""
+        return (
+            self.cfg.pipeline.incident_loop
+            and parent_run_id is None
+            and status == "done"
+            and decision in ("auto_merge", "draft_pr")
+            and r.prod_pass_rate is not None
+            and r.prod_pass_rate < 1.0
+        )
+
+    def _incident(self, r: _Run, task: TaskSpec, ws: Workspace, decision: Decision, experiment: str, rep: int) -> None:
+        """Run the prod failures as a follow-up task on top of the delivered change (merged base, or the draft)."""
+        try:
+            failures = prod_failures_with_docs(Path(task.holdout_dir), r.prod_failed)
+            incident = incident_task(task, failures, r.run_dir)
+            incident = incident.model_copy(update={"base_ref": ws.base_ref if decision == "auto_merge" else ws.branch})
+        except Exception:  # noqa: BLE001 - a follow-up that cannot be built never changes the delivered run
+            self._stage(r, "incident", "error", {"traceback": traceback.format_exc()})
+            return
+        self._stage(r, "incident", "started", {"task_id": incident.task_id})
+        child = self.run(incident, str(ws.path), experiment=experiment, rep=rep, parent_run_id=r.run_id)
+        self._stage(r, "incident", child.status, {"run_id": child.run_id, "decision": child.decision})
 
     def _publish(self, r: _Run, task: TaskSpec, ws: Workspace, decision: Decision) -> None:
         r.stage = "publish"

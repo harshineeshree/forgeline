@@ -28,7 +28,7 @@
 # holdout_feedback = "criteria"   # criteria | none
 # max_attempts = 3
 # feedback_max_chars = 8000
-# incident_loop = false
+# incident_loop = false   # prod failures after delivery become one follow-up run (local publisher; benchmark tasks)
 
 # [risk]
 # threshold = 0.35
