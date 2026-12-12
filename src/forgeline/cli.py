@@ -1,10 +1,11 @@
-"""forgeline command line: ``doctor``, ``run``, ``bench`` and ``report`` (``dash`` comes later)."""
+"""forgeline command line: ``doctor``, ``run``, ``bench``, ``report`` and ``dash``."""
 
 from __future__ import annotations
 
 import argparse
 import functools
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -181,6 +182,17 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+DASHBOARD_APP = Path(__file__).parent / "dashboard" / "app.py"
+
+
+def cmd_dash(args: argparse.Namespace) -> int:
+    cfg = _load(args)
+    env = {**os.environ, "FORGELINE_DB": str(cfg.db_path), "FORGELINE_RUNS": str(cfg.runs_dir)}
+    argv = [sys.executable, "-m", "streamlit", "run", str(DASHBOARD_APP), "--server.port", str(args.port)]
+    argv += ["--server.headless", "true", "--browser.gatherUsageStats", "false"]  # no first-run prompt, no telemetry
+    return subprocess.run(argv, env=env, check=False).returncode
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="forgeline", description="Spec in, gated and risk-scored pull request out.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -211,6 +223,10 @@ def _parser() -> argparse.ArgumentParser:
     report = sub.add_parser("report", help="metrics, confidence intervals and charts from the run store")
     report.add_argument("--out", type=Path, default=Path("bench/results"), help="directory for results.md and charts")
     report.add_argument("--config", type=Path, help=config_help)
+
+    dash = sub.add_parser("dash", help="open the Streamlit dashboard over the run store")
+    dash.add_argument("--port", type=int, default=8501)
+    dash.add_argument("--config", type=Path, help=config_help)
     return parser
 
 
@@ -225,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_bench(args)
     if args.command == "report":
         return cmd_report(args)
+    if args.command == "dash":
+        return cmd_dash(args)
     if args.issue is not None and not args.repo:
         parser.error("--issue needs --repo OWNER/NAME")
     return cmd_run(args)
