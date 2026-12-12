@@ -1,0 +1,25 @@
+id = "T15"
+title = "Tags on expenses"
+description = '''Let people put tags such as "trip" or "work" on expenses (an expense can have several, and a tag can be on many expenses) and list the expenses with a given tag.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /expenses accepts an optional "tags" list of strings and returns it; GET /expenses and GET /expenses/{id} include "tags", an empty list when there are none.'''
+
+[[criteria]]
+id = "AC2"
+text = '''Tags are trimmed and lower-cased, duplicates are dropped, and they are returned sorted alphabetically.'''
+
+[[criteria]]
+id = "AC3"
+text = '''GET /expenses?tag=<name> returns only the expenses carrying that tag, compared after the same trimming and lower-casing, in creation order.'''
+
+[[criteria]]
+id = "AC4"
+text = '''Tags are stored in the database: a new app on the same database file returns them, and a deleted expense no longer appears under its tags.'''
+
+[[criteria]]
+id = "AC5"
+text = '''A tag that is empty after trimming is rejected with status 422.'''

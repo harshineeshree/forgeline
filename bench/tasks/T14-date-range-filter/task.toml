@@ -1,0 +1,21 @@
+id = "T14"
+title = "Filter expenses by date range"
+description = '''Add from/to query parameters to GET /expenses so people can list the expenses of a trip or a pay period.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /expenses?from=YYYY-MM-DD returns the expenses dated on or after that day; ?to=YYYY-MM-DD returns those dated on or before it.'''
+
+[[criteria]]
+id = "AC2"
+text = '''from and to together select an inclusive range; results stay in creation order.'''
+
+[[criteria]]
+id = "AC3"
+text = '''A from or to value that is not a YYYY-MM-DD date, or an impossible date such as 2026-02-30, returns status 422.'''
+
+[[criteria]]
+id = "AC4"
+text = '''A from date later than the to date returns status 422.'''

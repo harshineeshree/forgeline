@@ -1,0 +1,21 @@
+id = "T12"
+title = "Monthly budgets per category"
+description = '''Let people set a monthly spending limit per category and see, for any month, how much of each budget is used.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /budgets {"category": <name>, "monthly_limit": <number>} returns status 201 and the budget as {"category", "monthly_limit"}; posting again for the same category replaces its limit.'''
+
+[[criteria]]
+id = "AC2"
+text = '''GET /budgets/status?month=YYYY-MM returns one entry per budget, sorted by category: {"category", "limit", "spent", "remaining"}, where spent is that category's total for the month and remaining is limit minus spent (negative when over budget), all exact to the cent.'''
+
+[[criteria]]
+id = "AC3"
+text = '''A budget counts only expenses whose category is exactly the budget's category (letter case matters) and whose date is in the requested month.'''
+
+[[criteria]]
+id = "AC4"
+text = '''A monthly_limit of 0 or less returns status 422, and so does a month not in YYYY-MM form.'''

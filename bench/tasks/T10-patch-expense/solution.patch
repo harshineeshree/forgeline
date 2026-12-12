@@ -1,0 +1,68 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..3362bef 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -7,7 +7,7 @@ import sqlite3
+ from fastapi import FastAPI, HTTPException, Query, Response
+ 
+ from app.db import Database, from_cents, to_cents
+-from app.models import Expense, ExpenseIn, Summary
++from app.models import Expense, ExpenseIn, ExpensePatch, Summary
+ 
+ MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
+ 
+@@ -46,6 +46,18 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+             raise HTTPException(status_code=404)
+         return _expense(rows[0])
+ 
++    @app.patch("/expenses/{expense_id}")
++    def update_expense(expense_id: int, patch: ExpensePatch) -> Expense:
++        rows = db.query("SELECT * FROM expenses WHERE id = ?", (expense_id,))
++        if not rows:
++            raise HTTPException(status_code=404)
++        updated = _expense(rows[0]).model_copy(update=patch.model_dump(exclude_unset=True))
++        db.execute(
++            "UPDATE expenses SET amount_cents = ?, category = ?, date = ?, description = ? WHERE id = ?",
++            (to_cents(updated.amount), updated.category, updated.date.isoformat(), updated.description, expense_id),
++        )
++        return updated
++
+     @app.delete("/expenses/{expense_id}", status_code=204)
+     def delete_expense(expense_id: int) -> Response:
+         db.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+diff --git a/app/models.py b/app/models.py
+index 408e412..a573032 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -2,7 +2,7 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ 
+-from pydantic import BaseModel
++from pydantic import BaseModel, model_validator
+ 
+ 
+ class ExpenseIn(BaseModel):
+@@ -16,6 +16,22 @@ class Expense(ExpenseIn):
+     id: int
+ 
+ 
++class ExpensePatch(BaseModel):
++    """Fields to change; a field that is present must not be null."""
++
++    amount: float | None = None
++    category: str | None = None
++    date: dt.date | None = None
++    description: str | None = None
++
++    @model_validator(mode="after")
++    def _no_nulls(self) -> ExpensePatch:
++        nulls = sorted(name for name in self.model_fields_set if getattr(self, name) is None)
++        if nulls:
++            raise ValueError(f"{', '.join(nulls)} cannot be null")
++        return self
++
++
+ class Summary(BaseModel):
+     month: str
+     total: float

@@ -1,0 +1,21 @@
+id = "T09"
+title = "Paginate the expense list"
+description = '''Large ledgers make GET /expenses slow and heavy. Add limit/offset pagination and tell clients how many expenses there are in total.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /expenses?limit=N returns at most N expenses, in creation order.'''
+
+[[criteria]]
+id = "AC2"
+text = '''offset=M skips the first M expenses; limit and offset can be combined. Without limit, every expense from the offset on is returned.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Every GET /expenses response carries an X-Total-Count header with the total number of stored expenses, whatever the limit and offset.'''
+
+[[criteria]]
+id = "AC4"
+text = '''limit must be between 1 and 100 and offset must be 0 or more; other values return status 422.'''

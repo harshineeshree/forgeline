@@ -1,0 +1,21 @@
+id = "T16"
+title = "Idempotent expense creation"
+description = '''Mobile clients retry POST /expenses on flaky networks and create duplicates. Support an Idempotency-Key header so a retried request returns the original expense instead of creating a new one.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /expenses with an Idempotency-Key header creates the expense once; repeating the same request with the same key returns status 201 and the same expense (same id) without creating another.'''
+
+[[criteria]]
+id = "AC2"
+text = '''Requests without the header behave as before: each one creates a new expense.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Reusing a key with a different request body returns status 409 and creates nothing.'''
+
+[[criteria]]
+id = "AC4"
+text = '''Keys are stored in the database: a retry against a new app on the same database file is still recognised.'''

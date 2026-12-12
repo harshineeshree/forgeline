@@ -1,0 +1,21 @@
+id = "T10"
+title = "Edit an expense with PATCH"
+description = '''People need to fix mistakes in an expense without deleting and re-creating it. Add PATCH /expenses/{id} for partial updates.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''PATCH /expenses/{id} with any subset of amount, category, date and description changes only those fields and returns the full updated expense with status 200. An empty body changes nothing.'''
+
+[[criteria]]
+id = "AC2"
+text = '''The change is stored: GET /expenses/{id} and GET /summary reflect it.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Invalid values (a non-numeric amount, a date not in YYYY-MM-DD form, or null for any field) return status 422 and change nothing.'''
+
+[[criteria]]
+id = "AC4"
+text = '''PATCH for an id that does not exist returns status 404.'''

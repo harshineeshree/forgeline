@@ -1,0 +1,30 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..344cbd3 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -2,6 +2,8 @@
+ 
+ from __future__ import annotations
+ 
++import csv
++import io
+ import sqlite3
+ 
+ from fastapi import FastAPI, HTTPException, Query, Response
+@@ -39,6 +41,16 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+     def list_expenses() -> list[Expense]:
+         return [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
+ 
++    @app.get("/expenses.csv")
++    def export_csv() -> Response:
++        out = io.StringIO()
++        writer = csv.writer(out)
++        writer.writerow(["id", "date", "category", "amount", "description"])
++        for r in db.query("SELECT * FROM expenses ORDER BY id"):
++            cents = r["amount_cents"]
++            writer.writerow([r["id"], r["date"], r["category"], f"{cents // 100}.{cents % 100:02d}", r["description"]])
++        return Response(content=out.getvalue(), media_type="text/csv")
++
+     @app.get("/expenses/{expense_id}")
+     def get_expense(expense_id: int) -> Expense:
+         rows = db.query("SELECT * FROM expenses WHERE id = ?", (expense_id,))

@@ -1,0 +1,21 @@
+id = "T13"
+title = "Export expenses as CSV"
+description = '''Add GET /expenses.csv so people can open their expenses in a spreadsheet. Descriptions and categories may contain commas, quotes and line breaks.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /expenses.csv returns status 200 with a text/csv content type; the first line is the header row id,date,category,amount,description.'''
+
+[[criteria]]
+id = "AC2"
+text = '''There is one row per expense in creation order, and amounts are written with exactly two decimals (12.50).'''
+
+[[criteria]]
+id = "AC3"
+text = '''Fields containing commas, double quotes or line breaks are quoted as RFC 4180 requires (quotes doubled), so Python's csv module reads every field back unchanged.'''
+
+[[criteria]]
+id = "AC4"
+text = '''With no expenses the export contains only the header row.'''

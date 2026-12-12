@@ -1,0 +1,85 @@
+diff --git a/app/db.py b/app/db.py
+index f624045..2c474ab 100644
+--- a/app/db.py
++++ b/app/db.py
+@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS expenses (
+     date TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT ''
+ );
++CREATE TABLE IF NOT EXISTS budgets (
++    category TEXT PRIMARY KEY,
++    limit_cents INTEGER NOT NULL
++);
+ """
+ 
+ 
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..1efc89c 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -7,7 +7,7 @@ import sqlite3
+ from fastapi import FastAPI, HTTPException, Query, Response
+ 
+ from app.db import Database, from_cents, to_cents
+-from app.models import Expense, ExpenseIn, Summary
++from app.models import BudgetIn, Expense, ExpenseIn, Summary
+ 
+ MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
+ 
+@@ -68,4 +68,31 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+             by_category={r["category"]: from_cents(r["cents"]) for r in rows},
+         )
+ 
++    @app.post("/budgets", status_code=201)
++    def set_budget(body: BudgetIn) -> BudgetIn:
++        db.execute(
++            "INSERT INTO budgets (category, limit_cents) VALUES (?, ?) "
++            "ON CONFLICT(category) DO UPDATE SET limit_cents = excluded.limit_cents",
++            (body.category, to_cents(body.monthly_limit)),
++        )
++        return body
++
++    @app.get("/budgets/status")
++    def budget_status(month: str = Query(pattern=MONTH)) -> list[dict]:
++        rows = db.query(
++            "SELECT b.category, b.limit_cents, COALESCE(SUM(e.amount_cents), 0) AS spent FROM budgets b "
++            "LEFT JOIN expenses e ON e.category = b.category AND substr(e.date, 1, 7) = ? "
++            "GROUP BY b.category ORDER BY b.category",
++            (month,),
++        )
++        return [
++            {
++                "category": r["category"],
++                "limit": from_cents(r["limit_cents"]),
++                "spent": from_cents(r["spent"]),
++                "remaining": from_cents(r["limit_cents"] - r["spent"]),
++            }
++            for r in rows
++        ]
++
+     return app
+diff --git a/app/models.py b/app/models.py
+index 408e412..be4151c 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -2,7 +2,7 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ 
+-from pydantic import BaseModel
++from pydantic import BaseModel, Field
+ 
+ 
+ class ExpenseIn(BaseModel):
+@@ -16,6 +16,11 @@ class Expense(ExpenseIn):
+     id: int
+ 
+ 
++class BudgetIn(BaseModel):
++    category: str
++    monthly_limit: float = Field(gt=0)
++
++
+ class Summary(BaseModel):
+     month: str
+     total: float

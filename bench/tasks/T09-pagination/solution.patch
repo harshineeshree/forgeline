@@ -1,0 +1,21 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..3b81089 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -36,8 +36,14 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+         return Expense(id=new_id, **body.model_dump())
+ 
+     @app.get("/expenses")
+-    def list_expenses() -> list[Expense]:
+-        return [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
++    def list_expenses(
++        response: Response,
++        limit: int | None = Query(None, ge=1, le=100),
++        offset: int = Query(0, ge=0),
++    ) -> list[Expense]:
++        response.headers["X-Total-Count"] = str(db.query("SELECT COUNT(*) AS n FROM expenses")[0]["n"])
++        rows = db.query("SELECT * FROM expenses ORDER BY id LIMIT ? OFFSET ?", (limit or -1, offset))
++        return [_expense(r) for r in rows]
+ 
+     @app.get("/expenses/{expense_id}")
+     def get_expense(expense_id: int) -> Expense:

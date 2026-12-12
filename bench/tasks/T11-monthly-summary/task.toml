@@ -1,0 +1,21 @@
+id = "T11"
+title = "Year view: twelve monthly totals"
+description = '''Add GET /summary/monthly?year=YYYY so a chart can show spending month by month across a year.'''
+difficulty = "medium"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''GET /summary/monthly?year=YYYY returns {"year": YYYY, "months": [...]}; months has exactly 12 entries, January first, each {"month": "YYYY-MM", "total": <sum of that month's amounts>}.'''
+
+[[criteria]]
+id = "AC2"
+text = '''Months without expenses have total 0.0.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Only expenses dated in that year count, and totals are exact to the cent.'''
+
+[[criteria]]
+id = "AC4"
+text = '''year must be a whole number from 1900 to 2100; a missing or out-of-range year, or one that is not a number, returns status 422.'''

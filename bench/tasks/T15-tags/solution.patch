@@ -1,0 +1,114 @@
+diff --git a/app/db.py b/app/db.py
+index f624045..2e79595 100644
+--- a/app/db.py
++++ b/app/db.py
+@@ -13,6 +13,11 @@ CREATE TABLE IF NOT EXISTS expenses (
+     date TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT ''
+ );
++CREATE TABLE IF NOT EXISTS tags (
++    expense_id INTEGER NOT NULL,
++    tag TEXT NOT NULL,
++    PRIMARY KEY (expense_id, tag)
++);
+ """
+ 
+ 
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..7df6015 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -12,13 +12,14 @@ from app.models import Expense, ExpenseIn, Summary
+ MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
+ 
+ 
+-def _expense(row: sqlite3.Row) -> Expense:
++def _expense(row: sqlite3.Row, tags: list[str] | None = None) -> Expense:
+     return Expense(
+         id=row["id"],
+         amount=from_cents(row["amount_cents"]),
+         category=row["category"],
+         date=row["date"],
+         description=row["description"],
++        tags=tags or [],
+     )
+ 
+ 
+@@ -27,27 +28,45 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+     db = Database(db_path)
+     app.state.db = db
+ 
++    def tags_by_expense() -> dict[int, list[str]]:
++        found: dict[int, list[str]] = {}
++        for r in db.query("SELECT expense_id, tag FROM tags ORDER BY tag"):
++            found.setdefault(r["expense_id"], []).append(r["tag"])
++        return found
++
+     @app.post("/expenses", status_code=201)
+     def create_expense(body: ExpenseIn) -> Expense:
+         new_id = db.execute(
+             "INSERT INTO expenses (amount_cents, category, date, description) VALUES (?, ?, ?, ?)",
+             (to_cents(body.amount), body.category, body.date.isoformat(), body.description),
+         )
++        for tag in body.tags:
++            db.execute("INSERT INTO tags (expense_id, tag) VALUES (?, ?)", (new_id, tag))
+         return Expense(id=new_id, **body.model_dump())
+ 
+     @app.get("/expenses")
+-    def list_expenses() -> list[Expense]:
+-        return [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
++    def list_expenses(tag: str | None = None) -> list[Expense]:
++        if tag is None:
++            rows = db.query("SELECT * FROM expenses ORDER BY id")
++        else:
++            rows = db.query(
++                "SELECT e.* FROM expenses e JOIN tags t ON t.expense_id = e.id WHERE t.tag = ? ORDER BY e.id",
++                (tag.strip().lower(),),
++            )
++        tags = tags_by_expense()
++        return [_expense(r, tags.get(r["id"])) for r in rows]
+ 
+     @app.get("/expenses/{expense_id}")
+     def get_expense(expense_id: int) -> Expense:
+         rows = db.query("SELECT * FROM expenses WHERE id = ?", (expense_id,))
+         if not rows:
+             raise HTTPException(status_code=404)
+-        return _expense(rows[0])
++        tags = [r["tag"] for r in db.query("SELECT tag FROM tags WHERE expense_id = ? ORDER BY tag", (expense_id,))]
++        return _expense(rows[0], tags)
+ 
+     @app.delete("/expenses/{expense_id}", status_code=204)
+     def delete_expense(expense_id: int) -> Response:
++        db.execute("DELETE FROM tags WHERE expense_id = ?", (expense_id,))
+         db.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+         return Response(status_code=204)
+ 
+diff --git a/app/models.py b/app/models.py
+index 408e412..34a1278 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -2,7 +2,7 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ 
+-from pydantic import BaseModel
++from pydantic import BaseModel, Field, field_validator
+ 
+ 
+ class ExpenseIn(BaseModel):
+@@ -10,6 +10,15 @@ class ExpenseIn(BaseModel):
+     category: str
+     date: dt.date
+     description: str = ""
++    tags: list[str] = Field(default_factory=list)
++
++    @field_validator("tags")
++    @classmethod
++    def _normalise_tags(cls, tags: list[str]) -> list[str]:
++        cleaned = {t.strip().lower() for t in tags}
++        if "" in cleaned:
++            raise ValueError("tags must not be blank")
++        return sorted(cleaned)
+ 
+ 
+ class Expense(ExpenseIn):
