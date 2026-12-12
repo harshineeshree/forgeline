@@ -193,6 +193,7 @@ def cmd_dash(args: argparse.Namespace) -> int:
     env = {**os.environ, "FORGELINE_DB": str(cfg.db_path), "FORGELINE_RUNS": str(cfg.runs_dir)}
     argv = [sys.executable, "-m", "streamlit", "run", str(DASHBOARD_APP), "--server.port", str(args.port)]
     argv += ["--server.headless", "true", "--browser.gatherUsageStats", "false"]  # no first-run prompt, no telemetry
+    argv += ["--server.address", "127.0.0.1"]  # this machine only; Streamlit listens on every interface by default
     return subprocess.run(argv, env=env, check=False).returncode
 
 

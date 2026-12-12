@@ -89,5 +89,7 @@ def test_dash_cli_starts_streamlit_with_the_store_paths(tmp_path, monkeypatch):
     # never blocks on streamlit's first-run e-mail prompt, never sends usage statistics
     assert argv[argv.index("--server.headless") + 1] == "true"
     assert argv[argv.index("--browser.gatherUsageStats") + 1] == "false"
+    # reachable from this machine only, not from the local network
+    assert argv[argv.index("--server.address") + 1] == "127.0.0.1"
     assert seen["env"]["FORGELINE_DB"] == str(Path("runs/forgeline.db"))
     assert seen["env"]["FORGELINE_RUNS"] == str(Path("runs"))
