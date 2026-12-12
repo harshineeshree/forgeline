@@ -1,18 +1,21 @@
-"""forgeline command line: ``doctor`` and ``run`` (``bench``, ``report`` and ``dash`` come with the benchmark)."""
+"""forgeline command line: ``doctor``, ``run`` and ``bench`` (``report`` and ``dash`` come later)."""
 
 from __future__ import annotations
 
 import argparse
 import functools
+import json
 import subprocess
 import sys
 import tomllib
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import anthropic
 
+from forgeline.bench.runner import discover_tasks, load_experiments, run_benchmark
 from forgeline.config import FactoryConfig, load_config
 from forgeline.domain import TaskSpec
 from forgeline.gates.security import compute_base_packages, security_gate
@@ -116,7 +119,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 def _load(args: argparse.Namespace) -> FactoryConfig:
     try:
-        return load_config(args.config, parse_set(args.set))
+        return load_config(args.config, parse_set(getattr(args, "set", [])))
     except (
         ValueError,
         TypeError,
@@ -141,6 +144,35 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0 if outcome.status == "done" else 1
 
 
+def _ids(text: str) -> set[str]:
+    return {t.strip() for t in text.split(",") if t.strip()}
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    cfg = _load(args)
+    repo_url = args.repo_url or cfg.target.repo_url
+    if not repo_url:
+        raise SystemExit("no repository to clone: pass --repo-url or set [target] repo_url")
+    tasks = discover_tasks(args.tasks_dir)
+    experiments = load_experiments(args.experiments, list(tasks))
+    only, only_tasks = _ids(args.only), _ids(args.tasks)
+    if unknown := sorted(only - {e.id for e in experiments}) + sorted(only_tasks - set(tasks)):
+        raise SystemExit(f"unknown experiment or task ids: {', '.join(unknown)}")
+    print(HOST_NOTICE, file=sys.stderr)
+    summary = run_benchmark(
+        args.config,
+        [e for e in experiments if not only or e.id in only],
+        {t: d for t, d in tasks.items() if not only_tasks or t in only_tasks},
+        repo_url,
+        RunStore(cfg.db_path),
+        args.max_usd,
+        lambda c: Factory(c, build_deps(c, LocalPublisher())),
+        progress=lambda line: print(line, file=sys.stderr),
+    )
+    print(json.dumps(asdict(summary), indent=2))
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="forgeline", description="Spec in, gated and risk-scored pull request out.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -158,6 +190,15 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--config", type=Path, help=config_help)
     run.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a config value")
     run.add_argument("--experiment", default="adhoc", help="label stored with the run")
+
+    bench = sub.add_parser("bench", help="run experiments over the benchmark tasks (resumable, budget-capped)")
+    bench.add_argument("--experiments", type=Path, default=Path("bench/experiments.toml"))
+    bench.add_argument("--tasks-dir", type=Path, default=Path("bench/tasks"))
+    bench.add_argument("--only", default="", help="comma-separated experiment ids, e.g. E0,E1")
+    bench.add_argument("--tasks", default="", help="comma-separated task ids, e.g. T01,T09")
+    bench.add_argument("--max-usd", type=float, required=True, help="start no new run once this much is spent")
+    bench.add_argument("--repo-url", help="app repository to clone (default: [target] repo_url)")
+    bench.add_argument("--config", type=Path, help=config_help)
     return parser
 
 
@@ -168,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
         args.config = DEFAULT_CONFIG
     if args.command == "doctor":
         return cmd_doctor(args)
+    if args.command == "bench":
+        return cmd_bench(args)
     if args.issue is not None and not args.repo:
         parser.error("--issue needs --repo OWNER/NAME")
     return cmd_run(args)

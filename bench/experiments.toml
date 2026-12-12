@@ -1,0 +1,47 @@
+# Experiments from spec §11. E0 runs every task twice; each ablation changes one thing and runs the subset once.
+# Ids are table names; `tasks` is "all", "subset" or a list of ids; `overrides` are dotted config keys.
+
+[defaults]
+subset = ["T02", "T03", "T07", "T09", "T10", "T12", "T13", "T14", "T17", "T19", "T22", "T24"]
+
+[E0]
+description = "Full pipeline, all effort high"
+tasks = "all"
+reps = 2
+overrides = { "roles.planner.effort" = "high", "roles.tester.effort" = "high", "roles.coder.effort" = "high", "roles.reviewer.effort" = "high" }
+
+[E1]
+description = "No planner"
+tasks = "subset"
+reps = 1
+overrides = { "pipeline.planner" = false }
+
+[E2]
+description = "No reviewer"
+tasks = "subset"
+reps = 1
+overrides = { "pipeline.reviewer" = false }
+
+[E3]
+description = "No tester-first (the coder writes its own tests)"
+tasks = "subset"
+reps = 1
+overrides = { "pipeline.tester_first" = false }
+
+[E4]
+description = "Holdout feedback none"
+tasks = "subset"
+reps = 1
+overrides = { "pipeline.holdout_feedback" = "none" }
+
+[E5]
+description = "Coder effort medium"
+tasks = "subset"
+reps = 1
+overrides = { "roles.coder.effort" = "medium" }
+
+[E6]
+description = "Coder effort xhigh"
+tasks = "subset"
+reps = 1
+overrides = { "roles.coder.effort" = "xhigh" }
