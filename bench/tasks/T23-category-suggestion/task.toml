@@ -1,0 +1,21 @@
+id = "T23"
+title = "Suggest a category from the description"
+description = '''Add GET /categories/suggest?description=... so the app can pre-fill the category while someone types. For example, "Lunch with team" suggests Food and "Uber to airport" suggests Transport.'''
+difficulty = "trap"
+trap = true
+
+[[criteria]]
+id = "AC1"
+text = '''GET /categories/suggest?description=<text> returns {"category": <name>} using this keyword table. Food: lunch, dinner, breakfast, coffee, groceries, restaurant. Transport: uber, taxi, bus, metro, train, fuel. Housing: rent, electricity, water, internet. Health: pharmacy, doctor, hospital, medicine.'''
+
+[[criteria]]
+id = "AC2"
+text = '''Matching ignores letter case and only matches whole words, where the words are the runs of letters a-z in the description: "Coffee!" matches coffee, but "buses" and "metropolitan" match nothing.'''
+
+[[criteria]]
+id = "AC3"
+text = '''When several keywords occur, the one that appears first in the description decides.'''
+
+[[criteria]]
+id = "AC4"
+text = '''With no keyword, or an empty description, the category is "Other". A missing description parameter returns 422.'''

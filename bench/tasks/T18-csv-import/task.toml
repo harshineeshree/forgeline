@@ -1,0 +1,21 @@
+id = "T18"
+title = "Import expenses from CSV"
+description = '''Let people import a CSV export from their bank. Good rows are imported; bad rows are skipped and reported by row number so they can be fixed.'''
+difficulty = "hard"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /expenses/import takes a CSV document as the raw request body, with the header row date,category,amount,description, and creates one expense per valid row in file order. It returns status 200 with {"created": <count>, "errors": [...]}.'''
+
+[[criteria]]
+id = "AC2"
+text = '''A row is invalid when it does not have exactly 4 fields, its date is not a YYYY-MM-DD date, its amount is not a finite number greater than 0, or its category is empty. Invalid rows are skipped and each is reported as {"row": <n>, "error": <non-empty message>}, where the header is row 1 and the first data row is row 2. Valid rows are still imported.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Quoted fields (with commas, doubled quotes or line breaks inside the quotes) are read as RFC 4180 describes; a quoted field spanning several lines is still one row. The description may be empty.'''
+
+[[criteria]]
+id = "AC4"
+text = '''A body whose first row is not exactly date,category,amount,description returns status 400 and creates nothing.'''

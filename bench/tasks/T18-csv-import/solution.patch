@@ -1,0 +1,94 @@
+diff --git a/app/csv_import.py b/app/csv_import.py
+new file mode 100644
+index 0000000..472124f
+--- /dev/null
++++ b/app/csv_import.py
+@@ -0,0 +1,53 @@
++"""Parse an imported CSV of expenses row by row, collecting errors instead of failing."""
++
++from __future__ import annotations
++
++import csv
++import datetime as dt
++import io
++import math
++import re
++
++from app.models import ExpenseIn
++
++HEADER = ["date", "category", "amount", "description"]
++_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
++
++
++class BadHeaderError(ValueError):
++    """The first row is not the expected header."""
++
++
++def parse_row(row: list[str]) -> ExpenseIn:
++    if len(row) != len(HEADER):
++        raise ValueError(f"expected {len(HEADER)} fields, got {len(row)}")
++    date, category, amount, description = row
++    if not _DATE.match(date):
++        raise ValueError(f"date {date!r} is not YYYY-MM-DD")
++    try:
++        day = dt.date.fromisoformat(date)
++    except ValueError:
++        raise ValueError(f"date {date!r} does not exist") from None
++    try:
++        value = float(amount)
++    except ValueError:
++        raise ValueError(f"amount {amount!r} is not a number") from None
++    if not math.isfinite(value) or value <= 0:
++        raise ValueError(f"amount {amount!r} must be a number greater than 0")
++    if not category.strip():
++        raise ValueError("category is empty")
++    return ExpenseIn(amount=value, category=category, date=day, description=description)
++
++
++def read_rows(text: str) -> tuple[list[ExpenseIn], list[dict]]:
++    reader = csv.reader(io.StringIO(text, newline=""))
++    if next(reader, None) != HEADER:
++        raise BadHeaderError("the first row must be date,category,amount,description")
++    good: list[ExpenseIn] = []
++    errors: list[dict] = []
++    for row_no, row in enumerate(reader, start=2):
++        try:
++            good.append(parse_row(row))
++        except ValueError as e:
++            errors.append({"row": row_no, "error": str(e)})
++    return good, errors
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..d842b97 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -4,8 +4,9 @@ from __future__ import annotations
+ 
+ import sqlite3
+ 
+-from fastapi import FastAPI, HTTPException, Query, Response
++from fastapi import FastAPI, HTTPException, Query, Request, Response
+ 
++from app.csv_import import BadHeaderError, read_rows
+ from app.db import Database, from_cents, to_cents
+ from app.models import Expense, ExpenseIn, Summary
+ 
+@@ -39,6 +40,19 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+     def list_expenses() -> list[Expense]:
+         return [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
+ 
++    @app.post("/expenses/import")
++    async def import_csv(request: Request) -> dict:
++        try:
++            expenses, errors = read_rows((await request.body()).decode("utf-8"))
++        except BadHeaderError as e:
++            raise HTTPException(status_code=400, detail=str(e)) from e
++        for body in expenses:
++            db.execute(
++                "INSERT INTO expenses (amount_cents, category, date, description) VALUES (?, ?, ?, ?)",
++                (to_cents(body.amount), body.category, body.date.isoformat(), body.description),
++            )
++        return {"created": len(expenses), "errors": errors}
++
+     @app.get("/expenses/{expense_id}")
+     def get_expense(expense_id: int) -> Expense:
+         rows = db.query("SELECT * FROM expenses WHERE id = ?", (expense_id,))

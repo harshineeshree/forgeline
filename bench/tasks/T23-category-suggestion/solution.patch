@@ -1,0 +1,40 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..c3bcc99 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import re
+ import sqlite3
+ 
+ from fastapi import FastAPI, HTTPException, Query, Response
+@@ -10,6 +11,13 @@ from app.db import Database, from_cents, to_cents
+ from app.models import Expense, ExpenseIn, Summary
+ 
+ MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
++KEYWORDS = {
++    **dict.fromkeys(("lunch", "dinner", "breakfast", "coffee", "groceries", "restaurant"), "Food"),
++    **dict.fromkeys(("uber", "taxi", "bus", "metro", "train", "fuel"), "Transport"),
++    **dict.fromkeys(("rent", "electricity", "water", "internet"), "Housing"),
++    **dict.fromkeys(("pharmacy", "doctor", "hospital", "medicine"), "Health"),
++}
++WORD = re.compile(r"[a-z]+")
+ 
+ 
+ def _expense(row: sqlite3.Row) -> Expense:
+@@ -51,6 +59,13 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+         db.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+         return Response(status_code=204)
+ 
++    @app.get("/categories/suggest")
++    def suggest_category(description: str) -> dict:
++        for word in WORD.findall(description.lower()):
++            if word in KEYWORDS:
++                return {"category": KEYWORDS[word]}
++        return {"category": "Other"}
++
+     @app.get("/categories")
+     def categories() -> list[str]:
+         return [r["category"] for r in db.query("SELECT DISTINCT category FROM expenses ORDER BY category")]

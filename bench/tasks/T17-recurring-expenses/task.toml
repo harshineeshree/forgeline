@@ -1,0 +1,25 @@
+id = "T17"
+title = "Recurring expenses"
+description = '''Rent, subscriptions and commutes repeat. Let people define recurring expenses and turn them into ordinary expenses up to a given date, without ever creating the same occurrence twice.'''
+difficulty = "hard"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /recurring with amount, category, description, start (YYYY-MM-DD) and frequency ("weekly" or "monthly") returns status 201 with the rule and its id; any other frequency returns 422.'''
+
+[[criteria]]
+id = "AC2"
+text = '''POST /recurring/materialize?until=YYYY-MM-DD creates, for every rule, one expense per occurrence dated from the rule's start up to and including until, and returns {"created": <number of new expenses>}. Weekly occurrences are 7 days apart; monthly ones fall on the start date's day of the month.'''
+
+[[criteria]]
+id = "AC3"
+text = '''When a monthly rule's day does not exist in a month (29, 30 or 31), that month's occurrence falls on its last day, and later months go back to the original day (31 Jan, 28 Feb, 31 Mar).'''
+
+[[criteria]]
+id = "AC4"
+text = '''Materializing again with the same or an earlier until never creates an occurrence twice; a later until creates only the missing occurrences.'''
+
+[[criteria]]
+id = "AC5"
+text = '''Materialized expenses are ordinary expenses: they appear in GET /expenses and in GET /summary with the rule's amount, category and description.'''

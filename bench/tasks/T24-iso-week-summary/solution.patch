@@ -1,0 +1,40 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..9c59d72 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import datetime as dt
+ import sqlite3
+ 
+ from fastapi import FastAPI, HTTPException, Query, Response
+@@ -55,6 +56,27 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+     def categories() -> list[str]:
+         return [r["category"] for r in db.query("SELECT DISTINCT category FROM expenses ORDER BY category")]
+ 
++    @app.get("/summary/weekly")
++    def weekly_summary(year: int = Query(ge=1900, le=2100), week: int = Query(ge=1, le=53)) -> dict:
++        weeks_in_year = dt.date(year, 12, 28).isocalendar().week  # 28 December is always in the last ISO week
++        if week > weeks_in_year:
++            raise HTTPException(status_code=422, detail=f"{year} has {weeks_in_year} ISO weeks")
++        start = dt.date.fromisocalendar(year, week, 1)
++        end = start + dt.timedelta(days=6)
++        rows = db.query(
++            "SELECT category, SUM(amount_cents) AS cents FROM expenses "
++            "WHERE date BETWEEN ? AND ? GROUP BY category ORDER BY category",
++            (start.isoformat(), end.isoformat()),
++        )
++        return {
++            "year": year,
++            "week": week,
++            "start": start.isoformat(),
++            "end": end.isoformat(),
++            "total": from_cents(sum(r["cents"] for r in rows)),
++            "by_category": {r["category"]: from_cents(r["cents"]) for r in rows},
++        }
++
+     @app.get("/summary")
+     def summary(month: str = Query(pattern=MONTH)) -> Summary:
+         rows = db.query(

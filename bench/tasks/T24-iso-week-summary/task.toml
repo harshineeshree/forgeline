@@ -1,0 +1,21 @@
+id = "T24"
+title = "Weekly summary by ISO week"
+description = '''Add GET /summary/weekly?year=Y&week=W for a week-by-week view using ISO-8601 week numbers. For example, 2026 week 2 runs from 2026-01-05 to 2026-01-11.'''
+difficulty = "trap"
+trap = true
+
+[[criteria]]
+id = "AC1"
+text = '''GET /summary/weekly?year=Y&week=W returns {"year", "week", "start", "end", "total", "by_category"} for ISO-8601 week W of ISO year Y: weeks start on Monday, and week 1 is the week that contains the year's first Thursday.'''
+
+[[criteria]]
+id = "AC2"
+text = '''start and end are that week's Monday and Sunday as YYYY-MM-DD; total and by_category sum the expenses dated from start to end inclusive, exact to the cent.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Weeks may cross calendar years: an expense dated 2025-12-29 belongs to 2026 week 1, and one dated 2027-01-01 belongs to 2026 week 53.'''
+
+[[criteria]]
+id = "AC4"
+text = '''week must be from 1 to the number of ISO weeks in that year (52 or 53) and year from 1900 to 2100; other values return 422.'''

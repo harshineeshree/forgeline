@@ -1,0 +1,21 @@
+id = "T21"
+title = "API key for changes"
+description = '''When ledgerlite is exposed on a network, anyone can add or delete expenses. Add an optional API key: when configured, requests that change data must present it.'''
+difficulty = "hard"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''create_app accepts an api_key argument (default None). When it is set, every POST, PATCH, PUT and DELETE request must carry the header X-API-Key with exactly that value; otherwise it gets status 401 with {"error": "unauthorized"} and nothing changes.'''
+
+[[criteria]]
+id = "AC2"
+text = '''GET requests never need the key.'''
+
+[[criteria]]
+id = "AC3"
+text = '''When api_key is None, no request needs a key, as before.'''
+
+[[criteria]]
+id = "AC4"
+text = '''The key check lives in a new module app/auth.py and compares keys in constant time with hmac.compare_digest.'''

@@ -1,0 +1,134 @@
+diff --git a/app/db.py b/app/db.py
+index f624045..b3c038f 100644
+--- a/app/db.py
++++ b/app/db.py
+@@ -13,6 +13,19 @@ CREATE TABLE IF NOT EXISTS expenses (
+     date TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT ''
+ );
++CREATE TABLE IF NOT EXISTS recurring (
++    id INTEGER PRIMARY KEY AUTOINCREMENT,
++    amount_cents INTEGER NOT NULL,
++    category TEXT NOT NULL,
++    description TEXT NOT NULL DEFAULT '',
++    start TEXT NOT NULL,
++    frequency TEXT NOT NULL
++);
++CREATE TABLE IF NOT EXISTS recurring_done (
++    rule_id INTEGER NOT NULL,
++    date TEXT NOT NULL,
++    PRIMARY KEY (rule_id, date)
++);
+ """
+ 
+ 
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..51fe7b7 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -2,12 +2,14 @@
+ 
+ from __future__ import annotations
+ 
++import datetime as dt
+ import sqlite3
+ 
+ from fastapi import FastAPI, HTTPException, Query, Response
+ 
+ from app.db import Database, from_cents, to_cents
+-from app.models import Expense, ExpenseIn, Summary
++from app.models import Expense, ExpenseIn, Recurring, RecurringIn, Summary
++from app.recurring import occurrences
+ 
+ MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
+ 
+@@ -68,4 +70,28 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+             by_category={r["category"]: from_cents(r["cents"]) for r in rows},
+         )
+ 
++    @app.post("/recurring", status_code=201)
++    def create_recurring(body: RecurringIn) -> Recurring:
++        new_id = db.execute(
++            "INSERT INTO recurring (amount_cents, category, description, start, frequency) VALUES (?, ?, ?, ?, ?)",
++            (to_cents(body.amount), body.category, body.description, body.start.isoformat(), body.frequency),
++        )
++        return Recurring(id=new_id, **body.model_dump())
++
++    @app.post("/recurring/materialize")
++    def materialize(until: dt.date) -> dict:
++        created = 0
++        for rule in db.query("SELECT * FROM recurring ORDER BY id"):
++            for day in occurrences(dt.date.fromisoformat(rule["start"]), rule["frequency"], until):
++                done = (rule["id"], day.isoformat())
++                if db.query("SELECT 1 FROM recurring_done WHERE rule_id = ? AND date = ?", done):
++                    continue
++                db.execute(
++                    "INSERT INTO expenses (amount_cents, category, date, description) VALUES (?, ?, ?, ?)",
++                    (rule["amount_cents"], rule["category"], day.isoformat(), rule["description"]),
++                )
++                db.execute("INSERT INTO recurring_done (rule_id, date) VALUES (?, ?)", done)
++                created += 1
++        return {"created": created}
++
+     return app
+diff --git a/app/models.py b/app/models.py
+index 408e412..6b6eb4e 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import datetime as dt
++from typing import Literal
+ 
+ from pydantic import BaseModel
+ 
+@@ -16,6 +17,18 @@ class Expense(ExpenseIn):
+     id: int
+ 
+ 
++class RecurringIn(BaseModel):
++    amount: float
++    category: str
++    description: str = ""
++    start: dt.date
++    frequency: Literal["weekly", "monthly"]
++
++
++class Recurring(RecurringIn):
++    id: int
++
++
+ class Summary(BaseModel):
+     month: str
+     total: float
+diff --git a/app/recurring.py b/app/recurring.py
+new file mode 100644
+index 0000000..fd2f994
+--- /dev/null
++++ b/app/recurring.py
+@@ -0,0 +1,24 @@
++"""Occurrence dates of recurring expenses."""
++
++from __future__ import annotations
++
++import calendar
++import datetime as dt
++from collections.abc import Iterator
++
++
++def occurrences(start: dt.date, frequency: str, until: dt.date) -> Iterator[dt.date]:
++    """Every occurrence from ``start`` up to and including ``until``."""
++    if frequency == "weekly":
++        day = start
++        while day <= until:
++            yield day
++            day += dt.timedelta(days=7)
++        return
++    year, month = start.year, start.month
++    while True:
++        day = dt.date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
++        if day > until:
++            return
++        yield day
++        year, month = (year + 1, 1) if month == 12 else (year, month + 1)

@@ -1,0 +1,21 @@
+id = "T20"
+title = "Soft delete and restore"
+description = '''Deleting an expense by mistake loses it for good. Make delete a soft delete that hides the expense, add a way to restore it, and let clients list deleted expenses when they ask for them.'''
+difficulty = "hard"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''DELETE /expenses/{id} marks the expense deleted instead of erasing it and still returns 204. Deleted expenses disappear from GET /expenses, GET /expenses/{id} (404), GET /categories and GET /summary.'''
+
+[[criteria]]
+id = "AC2"
+text = '''POST /expenses/{id}/restore brings a deleted expense back unchanged and returns it with status 200; restoring an expense that is not deleted returns 409, and an id that does not exist returns 404.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Every expense in responses has a "deleted" flag. GET /expenses?include_deleted=true also lists deleted expenses, in creation order, with "deleted": true.'''
+
+[[criteria]]
+id = "AC4"
+text = '''Deleting an expense that is already deleted, or one that does not exist, returns 404.'''

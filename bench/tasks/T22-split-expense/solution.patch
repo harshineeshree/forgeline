@@ -1,0 +1,19 @@
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..fb1e252 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -46,6 +46,14 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+             raise HTTPException(status_code=404)
+         return _expense(rows[0])
+ 
++    @app.get("/expenses/{expense_id}/split")
++    def split_expense(expense_id: int, people: int = Query(ge=1, le=50)) -> dict:
++        rows = db.query("SELECT amount_cents FROM expenses WHERE id = ?", (expense_id,))
++        if not rows:
++            raise HTTPException(status_code=404)
++        share, leftover = divmod(rows[0]["amount_cents"], people)
++        return {"expense_id": expense_id, "shares": [from_cents(share + (i < leftover)) for i in range(people)]}
++
+     @app.delete("/expenses/{expense_id}", status_code=204)
+     def delete_expense(expense_id: int) -> Response:
+         db.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))

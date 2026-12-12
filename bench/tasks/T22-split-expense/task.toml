@@ -1,0 +1,21 @@
+id = "T22"
+title = "Split an expense between people"
+description = '''Add GET /expenses/{id}/split?people=N so a shared bill can be divided. For example, 100.00 split 3 ways is [33.34, 33.33, 33.33], and 10.00 split 4 ways is [2.5, 2.5, 2.5, 2.5].'''
+difficulty = "trap"
+trap = true
+
+[[criteria]]
+id = "AC1"
+text = '''GET /expenses/{id}/split?people=N returns {"expense_id": <id>, "shares": [...]} with exactly N shares, one per person.'''
+
+[[criteria]]
+id = "AC2"
+text = '''Shares are whole cents and add up exactly to the expense amount: every share is the amount divided by N rounded down to the cent, and the cents left over are given one each to the first shares.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Shares are listed largest first, and no two shares differ by more than 0.01.'''
+
+[[criteria]]
+id = "AC4"
+text = '''people must be a whole number from 1 to 50, otherwise the response is 422; an expense that does not exist returns 404.'''

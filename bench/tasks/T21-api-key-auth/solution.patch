@@ -1,0 +1,59 @@
+diff --git a/app/auth.py b/app/auth.py
+new file mode 100644
+index 0000000..e012a8e
+--- /dev/null
++++ b/app/auth.py
+@@ -0,0 +1,27 @@
++"""Optional API-key protection for requests that change data."""
++
++from __future__ import annotations
++
++import hmac
++from collections.abc import Awaitable, Callable
++
++from starlette.requests import Request
++from starlette.responses import JSONResponse, Response
++
++READ_ONLY = frozenset({"GET", "HEAD", "OPTIONS"})
++CallNext = Callable[[Request], Awaitable[Response]]
++
++
++def key_matches(given: str | None, expected: str) -> bool:
++    return given is not None and hmac.compare_digest(given.encode(), expected.encode())
++
++
++def require_api_key(expected: str) -> Callable[[Request, CallNext], Awaitable[Response]]:
++    """HTTP middleware: changing requests without the right X-API-Key get 401."""
++
++    async def middleware(request: Request, call_next: CallNext) -> Response:
++        if request.method not in READ_ONLY and not key_matches(request.headers.get("X-API-Key"), expected):
++            return JSONResponse(status_code=401, content={"error": "unauthorized"})
++        return await call_next(request)
++
++    return middleware
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..8fc0ed3 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -6,6 +6,7 @@ import sqlite3
+ 
+ from fastapi import FastAPI, HTTPException, Query, Response
+ 
++from app.auth import require_api_key
+ from app.db import Database, from_cents, to_cents
+ from app.models import Expense, ExpenseIn, Summary
+ 
+@@ -22,10 +23,12 @@ def _expense(row: sqlite3.Row) -> Expense:
+     )
+ 
+ 
+-def create_app(db_path: str = ":memory:") -> FastAPI:
++def create_app(db_path: str = ":memory:", api_key: str | None = None) -> FastAPI:
+     app = FastAPI(title="ledgerlite", version="0.1.0")
+     db = Database(db_path)
+     app.state.db = db
++    if api_key is not None:
++        app.middleware("http")(require_api_key(api_key))
+ 
+     @app.post("/expenses", status_code=201)
+     def create_expense(body: ExpenseIn) -> Expense:

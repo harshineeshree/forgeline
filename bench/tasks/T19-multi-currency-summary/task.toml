@@ -1,0 +1,21 @@
+id = "T19"
+title = "Multi-currency summary"
+description = '''Expenses can be paid in rupees, dollars or euros. Record the currency of each expense and let the monthly summary be shown in any of the three, using fixed exchange rates and banker's rounding.'''
+difficulty = "hard"
+trap = false
+
+[[criteria]]
+id = "AC1"
+text = '''POST /expenses accepts "currency": "INR", "USD" or "EUR" (default "INR") and returns it; any other value returns 422.'''
+
+[[criteria]]
+id = "AC2"
+text = '''GET /summary?month=YYYY-MM&currency=XXX converts every expense into XXX with the fixed rates 1 USD = 83.00 INR and 1 EUR = 90.00 INR, and reports total and by_category in that currency; the response includes "currency". Without the parameter the summary is in INR.'''
+
+[[criteria]]
+id = "AC3"
+text = '''Conversion goes through INR (amount × its currency's rate, then ÷ the target currency's rate) without intermediate rounding. Each category total is the exact sum of its converted expenses, rounded once to 2 decimals with round-half-to-even; total is the exact sum of the rounded category totals.'''
+
+[[criteria]]
+id = "AC4"
+text = '''An unsupported summary currency (anything but "INR", "USD" or "EUR") returns 422.'''

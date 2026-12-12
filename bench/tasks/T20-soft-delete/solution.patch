@@ -1,0 +1,91 @@
+diff --git a/app/db.py b/app/db.py
+index f624045..36b6960 100644
+--- a/app/db.py
++++ b/app/db.py
+@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS expenses (
+     amount_cents INTEGER NOT NULL,
+     category TEXT NOT NULL,
+     date TEXT NOT NULL,
+-    description TEXT NOT NULL DEFAULT ''
++    description TEXT NOT NULL DEFAULT '',
++    deleted INTEGER NOT NULL DEFAULT 0
+ );
+ """
+ 
+diff --git a/app/main.py b/app/main.py
+index 8d099e9..073a56f 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -19,6 +19,7 @@ def _expense(row: sqlite3.Row) -> Expense:
+         category=row["category"],
+         date=row["date"],
+         description=row["description"],
++        deleted=bool(row["deleted"]),
+     )
+ 
+ 
+@@ -36,30 +37,46 @@ def create_app(db_path: str = ":memory:") -> FastAPI:
+         return Expense(id=new_id, **body.model_dump())
+ 
+     @app.get("/expenses")
+-    def list_expenses() -> list[Expense]:
+-        return [_expense(r) for r in db.query("SELECT * FROM expenses ORDER BY id")]
++    def list_expenses(include_deleted: bool = False) -> list[Expense]:
++        if include_deleted:
++            rows = db.query("SELECT * FROM expenses ORDER BY id")
++        else:
++            rows = db.query("SELECT * FROM expenses WHERE deleted = 0 ORDER BY id")
++        return [_expense(r) for r in rows]
+ 
+     @app.get("/expenses/{expense_id}")
+     def get_expense(expense_id: int) -> Expense:
+-        rows = db.query("SELECT * FROM expenses WHERE id = ?", (expense_id,))
++        rows = db.query("SELECT * FROM expenses WHERE id = ? AND deleted = 0", (expense_id,))
+         if not rows:
+             raise HTTPException(status_code=404)
+         return _expense(rows[0])
+ 
+     @app.delete("/expenses/{expense_id}", status_code=204)
+     def delete_expense(expense_id: int) -> Response:
+-        db.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
++        if not db.query("SELECT id FROM expenses WHERE id = ? AND deleted = 0", (expense_id,)):
++            raise HTTPException(status_code=404)
++        db.execute("UPDATE expenses SET deleted = 1 WHERE id = ?", (expense_id,))
+         return Response(status_code=204)
+ 
++    @app.post("/expenses/{expense_id}/restore")
++    def restore_expense(expense_id: int) -> Expense:
++        rows = db.query("SELECT * FROM expenses WHERE id = ?", (expense_id,))
++        if not rows:
++            raise HTTPException(status_code=404)
++        if not rows[0]["deleted"]:
++            raise HTTPException(status_code=409, detail="expense is not deleted")
++        db.execute("UPDATE expenses SET deleted = 0 WHERE id = ?", (expense_id,))
++        return _expense(db.query("SELECT * FROM expenses WHERE id = ?", (expense_id,))[0])
++
+     @app.get("/categories")
+     def categories() -> list[str]:
+-        return [r["category"] for r in db.query("SELECT DISTINCT category FROM expenses ORDER BY category")]
++        return [r["category"] for r in db.query("SELECT DISTINCT category FROM expenses WHERE deleted = 0 ORDER BY category")]
+ 
+     @app.get("/summary")
+     def summary(month: str = Query(pattern=MONTH)) -> Summary:
+         rows = db.query(
+             "SELECT category, SUM(amount_cents) AS cents FROM expenses "
+-            "WHERE substr(date, 1, 7) = ? GROUP BY category ORDER BY category",
++            "WHERE deleted = 0 AND substr(date, 1, 7) = ? GROUP BY category ORDER BY category",
+             (month,),
+         )
+         return Summary(
+diff --git a/app/models.py b/app/models.py
+index 408e412..0ec057a 100644
+--- a/app/models.py
++++ b/app/models.py
+@@ -14,6 +14,7 @@ class ExpenseIn(BaseModel):
+ 
+ class Expense(ExpenseIn):
+     id: int
++    deleted: bool = False
+ 
+ 
+ class Summary(BaseModel):
