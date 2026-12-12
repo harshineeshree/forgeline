@@ -1,5 +1,5 @@
 # Forgeline factory configuration.
-# Every value below is the built-in default; uncomment a line to change it.
+# Every commented value below is the built-in default; uncomment a line to change it.
 # Any key can also be overridden per run: `forgeline run --set pipeline.planner=false`.
 
 # model = "claude-opus-5-5"
@@ -54,8 +54,8 @@
 # enabled = true
 # scanner_timeout_s = 600
 
-# [target]
-# repo_url = "https://github.com/<you>/ledgerlite.git"
+[target]
+repo_url = "https://github.com/harshineeshree/ledgerlite.git"   # private; cloned with your git credentials
 # base_ref = "main"
 # package = "app"
 # tests_dir = "tests"
