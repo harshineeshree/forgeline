@@ -12,7 +12,7 @@ def F(**kw):
         "files_changed": 2,
         "sensitive_paths": [],
         "new_packages": 0,
-        "semgrep_warnings": 0,
+        "sast_warnings": 0,
         "reviewer_major": 0,
         "attempts": 1,
         "diff_coverage": 1.0,
@@ -29,7 +29,7 @@ def test_small_clean_change_is_low(cfg):
 
 def test_everything_maxed_scores_one(cfg):
     a = score_risk(
-        F(lines_changed=900, files_changed=12, diff_coverage=0.0, semgrep_warnings=5, reviewer_major=4, attempts=3),
+        F(lines_changed=900, files_changed=12, diff_coverage=0.0, sast_warnings=5, reviewer_major=4, attempts=3),
         cfg.risk,
         3,
     )
@@ -61,9 +61,9 @@ def test_extract_features(cfg):
             ReviewIssue(severity="minor", file="a", line=0, comment="c"),
         ],
     )
-    sec = SecurityReport(0, 2, 0, 0, ["requests"], [])
+    sec = SecurityReport(sast_warnings=2, new_packages=["requests"])
     f = extract_features(diff, sec, review, 2, 0.8, 0, cfg.risk.sensitive_globs)
-    assert (f.lines_changed, f.sensitive_paths, f.reviewer_major, f.semgrep_warnings, f.new_packages) == (
+    assert (f.lines_changed, f.sensitive_paths, f.reviewer_major, f.sast_warnings, f.new_packages) == (
         40,
         ["requirements.txt"],
         1,
@@ -71,4 +71,4 @@ def test_extract_features(cfg):
         1,
     )
     none = extract_features(diff, None, None, 1, 1.0, 0, [])
-    assert (none.semgrep_warnings, none.new_packages, none.reviewer_major, none.sensitive_paths) == (0, 0, 0, [])
+    assert (none.sast_warnings, none.new_packages, none.reviewer_major, none.sensitive_paths) == (0, 0, 0, [])

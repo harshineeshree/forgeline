@@ -42,7 +42,6 @@ def env(tmp_path, origin_repo, cfg):
             overrides={
                 "runs_dir": cfg.runs_dir,
                 "db_path": cfg.db_path,
-                "sandbox.kind": "local",
                 "security.enabled": False,
                 **overrides,
             }

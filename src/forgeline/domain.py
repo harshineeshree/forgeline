@@ -144,7 +144,7 @@ class RiskFeatures(BaseModel):
     files_changed: int
     sensitive_paths: list[str]
     new_packages: int
-    semgrep_warnings: int
+    sast_warnings: int
     reviewer_major: int
     attempts: int
     diff_coverage: float

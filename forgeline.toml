@@ -37,7 +37,7 @@
 # lines = 0.20
 # files = 0.10
 # coverage_gap = 0.25
-# semgrep_warnings = 0.15
+# sast_warnings = 0.15
 # reviewer_major = 0.15
 # attempts = 0.15
 
@@ -45,22 +45,14 @@
 # auto_merge = true
 # require_holdout = true
 
-# [sandbox]
-# kind = "docker"        # docker | local (local is NOT isolated; tests only)
-# image = "forgeline-sandbox:latest"
-# memory = "2g"
-# cpus = "2"
-# pids_limit = 256
+# [sandbox]               # commands run on this machine with a scrubbed environment (no API keys or tokens)
 # exec_timeout_s = 120
 # test_timeout_s = 300
 # bash_allowlist = ["python", "pytest", "ruff", "ls", "cat", "grep", "find", "head", "tail", "wc", "git"]
 
-# [security]
+# [security]              # bandit + detect-secrets + pip-audit, all pip-installed
 # enabled = true
-# semgrep_image = "semgrep/semgrep:latest"
-# trivy_image = "aquasec/trivy:latest"
-# syft_image = "anchore/syft:latest"
-# semgrep_config = "p/python"
+# scanner_timeout_s = 600
 
 # [target]
 # repo_url = "https://github.com/<you>/ledgerlite.git"

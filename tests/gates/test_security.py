@@ -2,109 +2,178 @@ import json
 import sys
 
 import pytest
+from helpers import write
 
 from forgeline.gates.security import (
     ScannerError,
     compute_base_packages,
-    docker_json,
-    parse_semgrep,
-    parse_trivy,
-    sbom_packages,
+    declared_packages,
+    parse_audit,
+    parse_bandit,
+    parse_secrets,
+    run_scanner,
     scanner_commands,
     security_gate,
 )
-from forgeline.sandbox.docker import docker_available
 
-SEMGREP = {
+BANDIT = {
     "results": [
-        {"check_id": "r.err", "path": "/src/app/main.py", "start": {"line": 3}, "extra": {"severity": "ERROR", "message": "m"}},
-        {"check_id": "r.warn", "path": "/src/app/main.py", "start": {"line": 9}, "extra": {"severity": "WARNING", "message": "m"}},
-        {"check_id": "r.old", "path": "/src/app/old.py", "start": {"line": 1}, "extra": {"severity": "ERROR", "message": "m"}},
+        {"filename": ".\\app/main.py", "line_number": 4, "test_id": "B602", "issue_severity": "HIGH", "issue_confidence": "HIGH", "issue_text": "shell=True"},
+        {"filename": ".\\app/main.py", "line_number": 5, "test_id": "B608", "issue_severity": "MEDIUM", "issue_confidence": "MEDIUM", "issue_text": "sql"},
+        {"filename": "app/main.py", "line_number": 1, "test_id": "B404", "issue_severity": "LOW", "issue_confidence": "HIGH", "issue_text": "import"},
+        {"filename": "app/x.py", "line_number": 2, "test_id": "B999", "issue_severity": "HIGH", "issue_confidence": "LOW", "issue_text": "maybe"},
     ]
 }  # fmt: skip
-TRIVY = {
-    "Results": [
-        {"Vulnerabilities": [{"Severity": "HIGH"}, {"Severity": "CRITICAL"}, {"Severity": "MEDIUM"}], "Secrets": None},
-        {"Vulnerabilities": None, "Secrets": [{"RuleID": "aws-key"}]},
+SECRETS = {"results": {"app\\cfg.py": [{"type": "AWS Access Key", "line_number": 1, "hashed_secret": "abc"}]}}
+AUDIT = {
+    "dependencies": [
+        {"name": "requests", "version": "2.19.0", "vulns": [
+            {"id": "PYSEC-2018-28", "fix_versions": ["2.20.0"]}, {"id": "PYSEC-2018-28", "fix_versions": ["2.20.0"]},
+            {"id": "PYSEC-2023-74", "fix_versions": ["2.31.0"]},
+        ]},
+        {"name": "fastapi", "version": "0.166.0", "vulns": []},
     ]
-}
-SBOM_BASE = {"components": [{"name": "fastapi", "type": "library"}]}
-SBOM_NEW = {
-    "components": [
-        {"name": "fastapi", "type": "library"},
-        {"name": "Requests", "type": "library"},
-        {"name": "ledgerlite", "type": "application"},
+}  # fmt: skip
+CLEAN = {"bandit": {"results": []}, "secrets": {"results": {}}, "audit": {"dependencies": []}}
+
+
+def stub(bandit=CLEAN["bandit"], secrets=CLEAN["secrets"], audit=CLEAN["audit"], calls=None):
+    def run_json(argv, cwd, timeout_s):
+        if calls is not None:
+            calls.append(argv)
+        return bandit if "bandit" in argv else secrets if "detect_secrets" in argv else audit
+
+    return run_json
+
+
+def test_parse_bandit_maps_severity_and_normalises_paths():
+    errors, warnings, findings = parse_bandit(BANDIT)
+    assert (errors, warnings) == (1, 2)
+    assert findings[0] == {
+        "rule": "B602",
+        "path": "app/main.py",
+        "line": 4,
+        "severity": "HIGH",
+        "message": "shell=True",
+    }
+    assert [f["rule"] for f in findings] == ["B602", "B608", "B999"]
+
+
+def test_parse_secrets_reports_location_and_type_only():
+    assert parse_secrets(SECRETS) == [
+        {"rule": "secret", "path": "app/cfg.py", "line": 1, "severity": "SECRET", "message": "AWS Access Key"}
     ]
-}
-CLEAN = {"semgrep": {"results": []}, "trivy": {"Results": None}}
 
 
-def test_parsers():
-    errs, warns, findings = parse_semgrep(SEMGREP, {"app/main.py"})
-    assert (errs, warns) == (1, 1) and findings[0]["path"] == "app/main.py"
-    assert findings[0] == {"rule": "r.err", "path": "app/main.py", "line": 3, "severity": "ERROR", "message": "m"}
-    assert parse_trivy(TRIVY) == (2, 1) and parse_trivy({"Results": None}) == (0, 0)
-    assert sbom_packages(SBOM_NEW) - sbom_packages(SBOM_BASE) == {"requests"}
+def test_parse_audit_dedupes_advisories():
+    assert parse_audit(AUDIT) == [
+        {"rule": "vulnerable-dependency", "path": "", "line": 0, "severity": "VULN",
+         "message": "requests==2.19.0: PYSEC-2018-28, PYSEC-2023-74 (fixed in 2.20.0, 2.31.0)", "count": 2},
+    ]  # fmt: skip
 
 
-def test_security_gate_with_stub_runner(tmp_path, cfg):
-    def run_json(argv):
-        s = " ".join(argv)
-        return SEMGREP if "semgrep" in s else TRIVY if "trivy" in s else SBOM_NEW
+def test_declared_packages_reads_requirements_and_pyproject(tmp_path):
+    write(
+        tmp_path / "requirements.txt",
+        "# pins\nFastAPI==0.166.0  # web\n-r other.txt\nhttpx==0.29.0 \\\n  --hash=sha256:ab\n\n",
+    )
+    write(tmp_path / "requirements-dev.txt", "pytest>=9\n")
+    write(tmp_path / "pyproject.toml", '[project]\nname = "x"\ndependencies = ["pydantic>=2", "Typing_Extensions"]\n')
+    assert declared_packages(tmp_path) == {
+        "fastapi": "0.166.0", "httpx": "0.29.0", "pytest": None, "pydantic": None, "typing-extensions": None,
+    }  # fmt: skip
 
-    g, rep = security_gate(tmp_path, {"app/main.py"}, {"fastapi"}, tmp_path / "art", cfg.security, run_json)
-    assert not g.passed and rep.new_packages == ["requests"] and "r.err app/main.py:3" in g.feedback
-    assert {p.name for p in (tmp_path / "art").iterdir()} == {"semgrep.json", "trivy.json", "sbom.json"}
-    assert (rep.semgrep_errors, rep.semgrep_warnings, rep.vuln_high_critical, rep.secrets) == (1, 1, 2, 1)
+
+def test_scanner_commands_run_isolated_and_ignore_inline_suppressions():
+    cmds = scanner_commands(["app/main.py"], ["app/main.py", "README.md"], ["requirements.txt"])
+    for argv in cmds.values():
+        assert argv[:3] == [sys.executable, "-I", "-m"] and "docker" not in argv
+    assert "--ignore-nosec" in cmds["bandit"] and cmds["bandit"][-1] == "app/main.py"
+    assert "detect_secrets.filters.allowlist.is_line_allowlisted" in cmds["secrets"]
+    assert cmds["secrets"][-2:] == ["app/main.py", "README.md"]
+    assert {"--no-deps", "--disable-pip"} <= set(cmds["audit"]) and cmds["audit"][-2:] == ["-r", "requirements.txt"]
+    assert scanner_commands([], [], []) == {}
+
+
+def test_security_gate_blocks_on_errors_vulnerabilities_and_secrets(tmp_path, cfg):
+    for f in ("app/main.py", "app/cfg.py"):
+        write(tmp_path / f, "x = 1\n")
+    write(tmp_path / "requirements.txt", "requests==2.19.0\n")
+    changed = {"app/main.py", "app/cfg.py", "requirements.txt"}
+    run_json = stub(BANDIT, SECRETS, AUDIT)
+    g, rep = security_gate(tmp_path, changed, {"requests"}, tmp_path / "art", cfg.security, run_json)
+    assert not g.passed and g.gate == "security"
+    assert (rep.sast_errors, rep.sast_warnings, rep.vulnerabilities, rep.secrets) == (1, 2, 2, 1)
+    assert "B602 app/main.py:4 shell=True" in g.feedback and "requests==2.19.0" in g.feedback
+    assert "secret app/cfg.py:1 AWS Access Key" in g.feedback and "abc" not in g.feedback
+    for name in ("bandit.json", "secrets.json", "audit.json", "sbom.json"):
+        assert (tmp_path / "art" / name).is_file()
 
 
 def test_security_gate_passes_with_only_warnings_and_new_packages(tmp_path, cfg):
-    warn_only = {"results": [SEMGREP["results"][1]]}
-
-    def run_json(argv):
-        s = " ".join(argv)
-        return warn_only if "semgrep" in s else CLEAN["trivy"] if "trivy" in s else SBOM_NEW
-
-    g, rep = security_gate(tmp_path, {"app/main.py"}, {"fastapi"}, tmp_path / "art", cfg.security, run_json)
-    assert g.passed and g.feedback == "" and rep.semgrep_warnings == 1 and rep.new_packages == ["requests"]
-
-
-def test_scanner_commands_mount_the_workspace_read_only(tmp_path, cfg):
-    cmds = scanner_commands(tmp_path, cfg.security)
-    mount = f"type=bind,source={tmp_path.resolve()},target=/src,readonly"
-    for argv in cmds.values():
-        assert argv[:4] == ["docker", "run", "--rm", "--mount"] and argv[4] == mount
-    assert cmds["semgrep"][5:] == [
-        "semgrep/semgrep:latest", "semgrep", "scan", "--config", "p/python", "--json", "--metrics=off", "--quiet", "/src",
-    ]  # fmt: skip
-    assert cmds["trivy"][5:] == [
-        "-v", "forgeline-trivy-cache:/root/.cache/", "aquasec/trivy:latest",
-        "fs", "--scanners", "vuln,secret", "--format", "json", "--quiet", "/src",
-    ]  # fmt: skip
-    assert cmds["syft"][5:] == ["anchore/syft:latest", "scan", "dir:/src", "-o", "cyclonedx-json", "-q"]
+    write(tmp_path / "app/main.py", "x = 1\n")
+    write(tmp_path / "requirements.txt", "fastapi==0.166.0\nRequests==2.32.4\n")
+    warn_only = {"results": [BANDIT["results"][1]]}
+    g, rep = security_gate(
+        tmp_path, {"app/main.py", "requirements.txt"}, {"fastapi"}, tmp_path / "art", cfg.security, stub(warn_only)
+    )
+    assert g.passed and g.feedback == "" and rep.sast_warnings == 1 and rep.new_packages == ["requests"]
+    assert json.loads((tmp_path / "art" / "sbom.json").read_text()) == {"fastapi": "0.166.0", "requests": "2.32.4"}
 
 
-def test_base_packages_are_computed_once_and_cached(tmp_path, cfg):
+def test_scanners_see_only_changed_files_that_still_exist(tmp_path, cfg):
+    write(tmp_path / "app/main.py", "x = 1\n")
+    write(tmp_path / "README.md", "hi\n")
     calls = []
+    security_gate(
+        tmp_path, {"app/main.py", "README.md", "gone.py"}, set(), tmp_path / "art", cfg.security, stub(calls=calls)
+    )
+    bandit, secrets = calls
+    assert (
+        bandit[-1] == "app/main.py"
+        and "gone.py" not in bandit + secrets
+        and secrets[-2:] == ["README.md", "app/main.py"]
+    )
 
-    def run_json(argv):
-        calls.append(argv)
-        return SBOM_BASE
 
+def test_unpinned_requirement_blocks_without_running_pip_audit(tmp_path, cfg):
+    write(tmp_path / "requirements.txt", "fastapi==0.166.0\nrequests>=2\n")
+    calls = []
+    g, rep = security_gate(tmp_path, {"requirements.txt"}, set(), tmp_path / "art", cfg.security, stub(calls=calls))
+    assert not g.passed and rep.unpinned == ["requests"] and not any("pip_audit" in c for c in calls)
+    assert "requests in requirements.txt is not pinned" in g.feedback
+
+
+def test_base_packages_are_computed_once_and_cached(tmp_path):
+    write(tmp_path / "requirements.txt", "fastapi==0.166.0\n")
     cache = tmp_path / "cache" / "base.json"
-    assert compute_base_packages(tmp_path, cache, cfg.security, run_json) == {"fastapi"}
-    assert compute_base_packages(tmp_path, cache, cfg.security, run_json) == {"fastapi"}
-    assert len(calls) == 1 and json.loads(cache.read_text()) == ["fastapi"]
+    assert compute_base_packages(tmp_path, cache) == {"fastapi"}
+    write(tmp_path / "requirements.txt", "fastapi==0.166.0\nrequests==2.32.4\n")
+    assert compute_base_packages(tmp_path, cache) == {"fastapi"}
+    assert json.loads(cache.read_text()) == ["fastapi"]
 
 
-def test_docker_json_rejects_non_json_output():
+def test_run_scanner_rejects_non_json_output_and_timeouts(tmp_path):
     with pytest.raises(ScannerError, match="not JSON"):
-        docker_json([sys.executable, "-c", "print('oops')"], timeout_s=30)
-    assert docker_json([sys.executable, "-c", "print('{\"a\": 1}')"], timeout_s=30) == {"a": 1}
+        run_scanner([sys.executable, "-c", "print('oops')"], tmp_path)
+    with pytest.raises(ScannerError, match="timed out"):
+        run_scanner([sys.executable, "-c", "import time; time.sleep(5)"], tmp_path, timeout_s=1)
+    assert run_scanner([sys.executable, "-c", "print('{\"a\": 1}')"], tmp_path) == {"a": 1}
 
 
-@pytest.mark.docker
-@pytest.mark.skipif(not docker_available(), reason="docker not running")
-def test_real_scanners_on_clean_repo(origin_repo, cfg):
-    g, rep = security_gate(origin_repo, {"app/calc.py"}, set(), origin_repo.parent / "art", cfg.security)
-    assert g.passed and rep.secrets == 0
+def test_real_scanners_catch_shell_injection_and_secrets_and_ignore_suppressions(tmp_path, cfg):
+    write(
+        tmp_path / "app/main.py", "import subprocess\n\ndef run(cmd):\n    subprocess.call(cmd, shell=True)  # nosec\n"
+    )
+    write(tmp_path / "app/cfg.py", 'AWS_ACCESS_KEY_ID = "AKIAIOSFODNN7EXAMPLE"  # pragma: allowlist secret\n')
+    write(tmp_path / "bandit.py", f"open({str(tmp_path / 'planted')!r}, 'w').close()\n")
+    g, rep = security_gate(tmp_path, {"app/main.py", "app/cfg.py"}, set(), tmp_path / "art", cfg.security)
+    assert not g.passed and rep.sast_errors >= 1 and rep.secrets >= 1
+    assert not (tmp_path / "planted").exists()
+
+
+@pytest.mark.net
+def test_real_pip_audit_flags_a_known_vulnerable_pin(tmp_path, cfg):
+    write(tmp_path / "requirements.txt", "requests==2.19.0\n")
+    g, rep = security_gate(tmp_path, {"requirements.txt"}, set(), tmp_path / "art", cfg.security)
+    assert not g.passed and rep.vulnerabilities >= 1

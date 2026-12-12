@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 ROLE_NAMES = ("planner", "tester", "coder", "reviewer")
-RISK_WEIGHT_KEYS = ("lines", "files", "coverage_gap", "semgrep_warnings", "reviewer_major", "attempts")
+RISK_WEIGHT_KEYS = ("lines", "files", "coverage_gap", "sast_warnings", "reviewer_major", "attempts")
 
 
 class _Strict(BaseModel):
@@ -41,7 +41,7 @@ class RiskConfig(_Strict):
             "lines": 0.20,
             "files": 0.10,
             "coverage_gap": 0.25,
-            "semgrep_warnings": 0.15,
+            "sast_warnings": 0.15,
             "reviewer_major": 0.15,
             "attempts": 0.15,
         }
@@ -74,11 +74,6 @@ class MergeConfig(_Strict):
 
 
 class SandboxConfig(_Strict):
-    kind: Literal["docker", "local"] = "docker"
-    image: str = "forgeline-sandbox:latest"
-    memory: str = "2g"
-    cpus: str = "2"
-    pids_limit: int = 256
     exec_timeout_s: int = 120
     test_timeout_s: int = 300
     bash_allowlist: list[str] = Field(
@@ -88,10 +83,7 @@ class SandboxConfig(_Strict):
 
 class SecurityConfig(_Strict):
     enabled: bool = True
-    semgrep_image: str = "semgrep/semgrep:latest"
-    trivy_image: str = "aquasec/trivy:latest"
-    syft_image: str = "anchore/syft:latest"
-    semgrep_config: str = "p/python"
+    scanner_timeout_s: int = 600
 
 
 class TargetConfig(_Strict):

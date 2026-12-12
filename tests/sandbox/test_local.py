@@ -1,7 +1,6 @@
 from helpers import write
 
-from forgeline.config import SandboxConfig
-from forgeline.sandbox import LocalSandbox, make_sandbox
+from forgeline.sandbox import LocalSandbox
 
 
 def test_exec_python_in_root(tmp_path):
@@ -25,6 +24,14 @@ def test_pytest_alias(tmp_path):
     assert LocalSandbox(tmp_path).exec(["pytest", "-q", "-p", "no:cacheprovider"], 60).exit_code == 0
 
 
-def test_context_manager_and_local_factory(tmp_path):
-    with make_sandbox(SandboxConfig(kind="local"), tmp_path, "r1") as sb:
-        assert isinstance(sb, LocalSandbox) and sb.root == tmp_path
+def test_context_manager(tmp_path):
+    with LocalSandbox(tmp_path) as sb:
+        assert sb.root == tmp_path
+
+
+def test_secrets_never_reach_agent_commands(tmp_path, monkeypatch):
+    for name in ("ANTHROPIC_API_KEY", "GH_TOKEN", "GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "FORGELINE_ANYTHING"):
+        monkeypatch.setenv(name, "s3cret")
+    code = "import os, sys; print(sorted(k for k, v in os.environ.items() if v == 's3cret')); print(sys.prefix)"
+    r = LocalSandbox(tmp_path).exec(["python", "-c", code], 30)
+    assert r.exit_code == 0 and r.stdout.splitlines()[0] == "[]"

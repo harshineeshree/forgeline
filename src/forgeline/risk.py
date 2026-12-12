@@ -30,7 +30,7 @@ def extract_features(
         files_changed=len(diff.files),
         sensitive_paths=[f for f in diff.files if any(fnmatchcase(f, g) for g in sensitive_globs)],
         new_packages=len(security.new_packages) if security else 0,
-        semgrep_warnings=security.semgrep_warnings if security else 0,
+        sast_warnings=security.sast_warnings if security else 0,
         reviewer_major=sum(1 for i in review.issues if i.severity == "major") if review else 0,
         attempts=attempts,
         diff_coverage=diff_cov,
@@ -50,9 +50,9 @@ def score_risk(f: RiskFeatures, cfg: RiskConfig, max_attempts: int) -> RiskAsses
             f"{f.diff_coverage:.0%} of added lines covered",
         ),
         (
-            "semgrep_warnings",
-            w["semgrep_warnings"] * min(f.semgrep_warnings / WARNINGS_CAP, 1.0),
-            f"{f.semgrep_warnings} semgrep warnings",
+            "sast_warnings",
+            w["sast_warnings"] * min(f.sast_warnings / WARNINGS_CAP, 1.0),
+            f"{f.sast_warnings} SAST warnings",
         ),
         (
             "reviewer_major",

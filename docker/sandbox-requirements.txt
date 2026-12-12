@@ -1,7 +1,0 @@
-# Installed into the sandbox image. ledgerlite (Task 22) pins the same versions.
-fastapi==0.166.0
-httpx==0.29.0
-pydantic==2.14.4
-pytest==9.2.0
-pytest-cov==7.1.0
-ruff==0.17.6

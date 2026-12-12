@@ -1,4 +1,10 @@
-"""A subprocess "sandbox" on the host. NOT isolated: for tests and dry runs only."""
+"""Agent and gate commands as host subprocesses, started in the workspace.
+
+Not a security boundary: code the agent writes runs with the user's privileges. What this layer
+guarantees is narrower: every command starts in the workspace, is killed at its timeout, and sees
+an allowlisted environment, so API keys, GitHub tokens and cloud credentials never reach it. The
+bash tool's command allowlist and the editor's path checks are the other two layers.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +15,22 @@ from pathlib import Path
 from typing import Self
 
 from forgeline.sandbox.base import ExecResult
+
+# What interpreters, git and the OS need to start, on Windows and POSIX. Nothing else passes.
+ENV_ALLOWLIST = frozenset(
+    {
+        "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+        "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
+        "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES", "NUMBER_OF_PROCESSORS",
+        "PROCESSOR_ARCHITECTURE", "OS", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "USER", "USERNAME", "LOGNAME",
+    }
+)  # fmt: skip
+
+
+def agent_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k.upper() in ENV_ALLOWLIST}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
 
 
 def _text(value: str | bytes | None) -> str:
@@ -28,7 +50,7 @@ class LocalSandbox:
             argv = [sys.executable, *argv[1:]]
         elif argv and argv[0] == "pytest":
             argv = [sys.executable, "-m", "pytest", *argv[1:]]
-        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        env = agent_env()
         try:
             proc = subprocess.run(
                 argv,
