@@ -99,3 +99,20 @@ def test_prepare_with_a_relative_destination(origin_repo, tmp_path, monkeypatch)
     ws = Workspace.prepare(str(origin_repo), "main", Path("runs") / "r1" / "workspace", "forgeline/r1")
     assert ws.path == (tmp_path / "runs" / "r1" / "workspace").resolve() and ws.path.is_absolute()
     assert (ws.path / "app" / "calc.py").is_file() and not (tmp_path / "runs" / "r1" / "runs").exists()
+
+
+def test_prepare_fetches_only_the_base_branch(origin_repo, tmp_path):
+    """Agents may run `git log`/`git show`: other branches of the target (earlier PR branches, anything
+    else pushed there) must not be readable from the workspace."""
+    run_git(["checkout", "-q", "-b", "other"], origin_repo)
+    write(origin_repo / "secret_solution.py", "ANSWER = 42\n")
+    run_git(["add", "-A"], origin_repo)
+    run_git(["commit", "-q", "-m", "a branch agents must not see"], origin_repo)
+    run_git(["tag", "v-hidden"], origin_repo)
+    run_git(["checkout", "-q", "main"], origin_repo)
+    ws = ws_for(origin_repo, tmp_path)
+    refs = run_git(["for-each-ref", "--format=%(refname)"], ws.path).split()
+    assert not any("other" in r or "v-hidden" in r for r in refs)
+    with pytest.raises(GitError):
+        run_git(["show", "origin/other:secret_solution.py"], ws.path)
+    assert "a branch agents must not see" not in run_git(["log", "--all", "--oneline"], ws.path)

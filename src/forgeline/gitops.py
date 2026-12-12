@@ -43,10 +43,10 @@ class Workspace:
     def prepare(cls, repo_url: str, base_ref: str, dest: Path, branch: str) -> Workspace:
         dest = Path(dest).resolve()  # git clone runs in dest.parent: a relative dest would nest inside it
         dest.parent.mkdir(parents=True, exist_ok=True)
-        run_git(
-            ["clone", "--quiet", "--config", "core.autocrlf=false", "--branch", base_ref, repo_url, str(dest)],
-            dest.parent,
-        )
+        # Only the base branch, no tags, no shared object store: agents may run `git log`/`git show`, and
+        # other branches of the target (earlier PR branches, anything else pushed there) must stay unreadable.
+        clone = ["clone", "--quiet", "--single-branch", "--no-tags", "--no-local", "--config", "core.autocrlf=false"]
+        run_git([*clone, "--branch", base_ref, repo_url, str(dest)], dest.parent)
         run_git(["checkout", "-q", "-b", branch], dest)
         exclude = dest / ".git" / "info" / "exclude"
         exclude.parent.mkdir(parents=True, exist_ok=True)
