@@ -1,0 +1,177 @@
+"""forgeline command line: ``doctor`` and ``run`` (``bench``, ``report`` and ``dash`` come with the benchmark)."""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import subprocess
+import sys
+import tomllib
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import anthropic
+
+from forgeline.config import FactoryConfig, load_config
+from forgeline.domain import TaskSpec
+from forgeline.gates.security import compute_base_packages, security_gate
+from forgeline.gitops import run_git
+from forgeline.intake import fetch_issue_task
+from forgeline.llm.anthropic_llm import AnthropicLLM
+from forgeline.llm.base import LLM
+from forgeline.orchestrator import Factory, FactoryDeps
+from forgeline.publish import GitHubPublisher, LocalPublisher, Publisher, run_gh
+from forgeline.sandbox import LocalSandbox
+from forgeline.store import RunStore
+
+DEFAULT_CONFIG = Path("forgeline.toml")
+HOST_NOTICE = "note: agent commands run on this machine, not in a container; they see no API keys or tokens"
+
+Check = tuple[str, Callable[[], str]]
+
+
+def parse_set(values: list[str]) -> dict[str, Any]:
+    """``key=value`` overrides; values are read as TOML (``false``, ``2``, ``[1, 2]``), else kept as text."""
+    out: dict[str, Any] = {}
+    for item in values:
+        key, sep, raw = item.partition("=")
+        if not sep or not key.strip():
+            raise ValueError(f"--set expects key=value, got {item!r}")
+        try:
+            out[key.strip()] = tomllib.loads(f"v = {raw}")["v"]
+        except tomllib.TOMLDecodeError:
+            out[key.strip()] = raw
+    return out
+
+
+def build_deps(cfg: FactoryConfig, publisher: Publisher, *, llm: LLM | None = None) -> FactoryDeps:
+    enabled = cfg.security.enabled
+    return FactoryDeps(
+        llm=llm or AnthropicLLM(cfg),
+        store=RunStore(cfg.db_path),
+        sandbox_factory=lambda root, _name: LocalSandbox(root),
+        publisher=publisher,
+        security=functools.partial(security_gate, cfg=cfg.security) if enabled else None,
+        base_packages=compute_base_packages if enabled else None,
+    )
+
+
+def _scanner(module: str) -> Callable[[], str]:
+    def check() -> str:
+        proc = subprocess.run(
+            [sys.executable, "-I", "-m", module, "--version"], capture_output=True, text=True, timeout=120, check=False
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(proc.stderr.strip()[-300:] or f"exit {proc.returncode}")
+        return (proc.stdout.strip() or proc.stderr.strip()).splitlines()[0].replace("__main__.py", module)
+
+    return check
+
+
+def doctor_checks(cfg_path: Path | None) -> list[Check]:
+    def python() -> str:
+        v = sys.version_info
+        if v < (3, 12):
+            raise RuntimeError(f"{v.major}.{v.minor} found; 3.12 or newer is needed")
+        return f"{v.major}.{v.minor}.{v.micro}"
+
+    def config() -> str:
+        return f"{cfg_path or 'defaults'} loads; model {load_config(cfg_path).model}"
+
+    def gh() -> str:
+        run_gh(["auth", "status"])
+        return "authenticated (needed for --issue runs)"
+
+    def api() -> str:
+        return f"{anthropic.Anthropic().models.retrieve(load_config(cfg_path).model).id} reachable"
+
+    return [
+        ("python", python),
+        ("config", config),
+        ("bandit", _scanner("bandit")),
+        ("detect-secrets", _scanner("detect_secrets")),
+        ("pip-audit", _scanner("pip_audit")),
+        ("git", lambda: run_git(["--version"], Path.cwd()).strip()),
+        ("gh", gh),
+        ("anthropic", api),
+    ]
+
+
+def _first_line(e: Exception) -> str:
+    text = str(e).strip()
+    return text.splitlines()[0] if text else type(e).__name__
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    failed = 0
+    for name, check in doctor_checks(args.config):
+        try:
+            print(f"ok    {name}: {check()}")
+        except Exception as e:  # noqa: BLE001 - doctor reports every failing check and keeps going
+            failed += 1
+            print(f"FAIL  {name}: {_first_line(e)}")
+    return 1 if failed else 0
+
+
+def _load(args: argparse.Namespace) -> FactoryConfig:
+    try:
+        return load_config(args.config, parse_set(args.set))
+    except (
+        ValueError,
+        TypeError,
+    ) as e:  # pydantic's ValidationError is a ValueError; a path through a scalar is a TypeError
+        raise SystemExit(f"bad configuration: {e}") from e
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    cfg = _load(args)
+    if args.issue is not None:
+        task = fetch_issue_task(args.repo, args.issue)
+        publisher: Publisher = GitHubPublisher(args.repo)
+        repo_url = f"https://github.com/{args.repo}.git"
+    else:
+        task = TaskSpec.from_toml(args.task / "task.toml" if args.task.is_dir() else args.task)
+        publisher, repo_url = LocalPublisher(), args.repo_url or cfg.target.repo_url
+        if not repo_url:
+            raise SystemExit("no repository to clone: pass --repo-url or set [target] repo_url")
+    print(HOST_NOTICE, file=sys.stderr)
+    outcome = Factory(cfg, build_deps(cfg, publisher)).run(task, repo_url, experiment=args.experiment)
+    print(outcome.model_dump_json(indent=2))
+    return 0 if outcome.status == "done" else 1
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="forgeline", description="Spec in, gated and risk-scored pull request out.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    config_help = f"TOML config (default: ./{DEFAULT_CONFIG} when present)"
+
+    doctor = sub.add_parser("doctor", help="check that a live run has everything it needs")
+    doctor.add_argument("--config", type=Path, help=config_help)
+
+    run = sub.add_parser("run", help="run one task through the factory and print its outcome as JSON")
+    source = run.add_mutually_exclusive_group(required=True)
+    source.add_argument("--task", type=Path, help="benchmark task directory (or its task.toml)")
+    source.add_argument("--issue", type=int, help="GitHub issue number; needs --repo")
+    run.add_argument("--repo", help="OWNER/NAME of the issue's repository")
+    run.add_argument("--repo-url", help="repository to clone for --task runs (default: [target] repo_url)")
+    run.add_argument("--config", type=Path, help=config_help)
+    run.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a config value")
+    run.add_argument("--experiment", default="adhoc", help="label stored with the run")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.config is None and DEFAULT_CONFIG.is_file():
+        args.config = DEFAULT_CONFIG
+    if args.command == "doctor":
+        return cmd_doctor(args)
+    if args.issue is not None and not args.repo:
+        parser.error("--issue needs --repo OWNER/NAME")
+    return cmd_run(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
