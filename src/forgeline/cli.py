@@ -1,4 +1,4 @@
-"""forgeline command line: ``doctor``, ``run`` and ``bench`` (``report`` and ``dash`` come later)."""
+"""forgeline command line: ``doctor``, ``run``, ``bench`` and ``report`` (``dash`` comes later)."""
 
 from __future__ import annotations
 
@@ -173,6 +173,14 @@ def cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    from forgeline.bench.report import load_frame, write_report  # pandas and matplotlib load only when needed
+
+    cfg = _load(args)
+    print(write_report(load_frame(RunStore(cfg.db_path)), args.out))
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="forgeline", description="Spec in, gated and risk-scored pull request out.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -199,6 +207,10 @@ def _parser() -> argparse.ArgumentParser:
     bench.add_argument("--max-usd", type=float, required=True, help="start no new run once this much is spent")
     bench.add_argument("--repo-url", help="app repository to clone (default: [target] repo_url)")
     bench.add_argument("--config", type=Path, help=config_help)
+
+    report = sub.add_parser("report", help="metrics, confidence intervals and charts from the run store")
+    report.add_argument("--out", type=Path, default=Path("bench/results"), help="directory for results.md and charts")
+    report.add_argument("--config", type=Path, help=config_help)
     return parser
 
 
@@ -211,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_doctor(args)
     if args.command == "bench":
         return cmd_bench(args)
+    if args.command == "report":
+        return cmd_report(args)
     if args.issue is not None and not args.repo:
         parser.error("--issue needs --repo OWNER/NAME")
     return cmd_run(args)
