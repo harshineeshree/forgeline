@@ -24,6 +24,7 @@ from forgeline.gitops import run_git
 from forgeline.intake import fetch_issue_task
 from forgeline.llm.anthropic_llm import AnthropicLLM
 from forgeline.llm.base import LLM
+from forgeline.llm.gemini_llm import GeminiLLM
 from forgeline.orchestrator import Factory, FactoryDeps
 from forgeline.publish import GitHubPublisher, LocalPublisher, Publisher, run_gh
 from forgeline.sandbox import LocalSandbox
@@ -52,10 +53,15 @@ def parse_set(values: list[str]) -> dict[str, Any]:
     return out
 
 
+def make_llm(cfg: FactoryConfig) -> LLM:
+    """Gemini for a ``gemini-*`` model, Claude otherwise."""
+    return GeminiLLM(cfg) if cfg.model.startswith("gemini") else AnthropicLLM(cfg)
+
+
 def build_deps(cfg: FactoryConfig, publisher: Publisher, *, llm: LLM | None = None) -> FactoryDeps:
     enabled = cfg.security.enabled
     return FactoryDeps(
-        llm=llm or AnthropicLLM(cfg),
+        llm=llm or make_llm(cfg),
         store=RunStore(cfg.db_path),
         sandbox_factory=lambda root, _name: LocalSandbox(root),
         publisher=publisher,
@@ -91,7 +97,10 @@ def doctor_checks(cfg_path: Path | None) -> list[Check]:
         return "authenticated (needed for --issue runs)"
 
     def api() -> str:
-        return f"{anthropic.Anthropic().models.retrieve(load_config(cfg_path).model).id} reachable"
+        cfg = load_config(cfg_path)
+        if cfg.model.startswith("gemini"):
+            return f"{GeminiLLM(cfg).model_info()['name'].removeprefix('models/')} reachable (Gemini)"
+        return f"{anthropic.Anthropic().models.retrieve(cfg.model).id} reachable (Claude)"
 
     return [
         ("python", python),
@@ -101,7 +110,7 @@ def doctor_checks(cfg_path: Path | None) -> list[Check]:
         ("pip-audit", _scanner("pip_audit")),
         ("git", lambda: run_git(["--version"], Path.cwd()).strip()),
         ("gh", gh),
-        ("anthropic", api),
+        ("model api", api),
     ]
 
 

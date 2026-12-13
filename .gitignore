@@ -5,3 +5,4 @@ __pycache__/
 .coverage
 bench/results/
 *.egg-info/
+.env

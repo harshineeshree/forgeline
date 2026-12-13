@@ -42,3 +42,13 @@ def test_config_hash_is_stable_and_sensitive():
 def test_override_through_a_scalar_is_a_type_error():
     with pytest.raises(TypeError, match="model"):
         load_config(overrides={"model.name": "x"})
+
+
+def test_default_pricing_covers_the_gemini_model():
+    price = load_config().pricing["gemini-3.1-pro-preview"]
+    assert (price.input, price.output, price.cache_write) == (2.00, 12.00, 0.0)
+
+
+def test_default_pricing_covers_the_free_tier_gemini_flash_model():
+    price = load_config().pricing["gemini-3.8-flash"]
+    assert (price.input, price.output, price.cache_read, price.cache_write) == (1.50, 7.50, 0.15, 0.0)

@@ -113,7 +113,16 @@ def _default_roles() -> dict[str, RoleConfig]:
 
 def _default_pricing() -> dict[str, PricingEntry]:
     opus = PricingEntry(input=4.00, output=20.00, cache_read=0.20, cache_write=5.00)
-    return {"claude-opus-5-5": opus, "default": opus.model_copy()}
+    # Gemini: prompts up to 200k tokens; implicit caching has no write charge
+    gemini_pro = PricingEntry(input=2.00, output=12.00, cache_read=0.20, cache_write=0.0)
+    # standard rates from 2027-01-01 (introductory rates until then are half)
+    gemini_flash = PricingEntry(input=1.50, output=7.50, cache_read=0.15, cache_write=0.0)
+    return {
+        "claude-opus-5-5": opus,
+        "gemini-3.1-pro-preview": gemini_pro,
+        "gemini-3.8-flash": gemini_flash,
+        "default": opus.model_copy(),
+    }
 
 
 class FactoryConfig(_Strict):

@@ -62,7 +62,10 @@ def origin_repo(tmp_path):
 
 @pytest.fixture
 def env(tmp_path, origin_repo, cfg):
-    """Run T00 (multiply) through a Factory with scripted agents: ``env(scripts, **config_overrides)``."""
+    """Run T00 (multiply) through a Factory with scripted agents: ``env(scripts, **config_overrides)``.
+
+    ``make_llm(cfg)`` swaps the scripted agents for a real model (live tests only).
+    """
     hold = tmp_path / "holdout"
     write(
         hold / "gate" / "test_t00_gate.py",
@@ -87,7 +90,7 @@ def env(tmp_path, origin_repo, cfg):
         holdout_dir=hold,
     )
 
-    def run(scripts, task=t00, **overrides):
+    def run(scripts, task=t00, make_llm=None, **overrides):
         c = load_config(
             overrides={
                 "runs_dir": cfg.runs_dir,
@@ -99,7 +102,7 @@ def env(tmp_path, origin_repo, cfg):
         store = RunStore(c.db_path)
         fake = FakeLLM(scripts)
         deps = FactoryDeps(
-            llm=fake,
+            llm=make_llm(c) if make_llm else fake,
             store=store,
             sandbox_factory=lambda root, name: LocalSandbox(root),
             publisher=LocalPublisher(),

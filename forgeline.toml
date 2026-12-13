@@ -2,7 +2,9 @@
 # Every commented value below is the built-in default; uncomment a line to change it.
 # Any key can also be overridden per run: `forgeline run --set pipeline.planner=false`.
 
-# model = "claude-opus-5-5"
+model = "gemini-3.8-flash"   # gemini-* calls Gemini (GEMINI_API_KEY from the environment or .env).
+                             # gemini-3.1-pro-preview is stronger but has no free-tier quota (needs billing);
+                             # the built-in default, claude-opus-5-5, calls Claude (ANTHROPIC_API_KEY)
 # max_tokens = 16000
 # run_budget_usd = 5.0
 # runs_dir = "runs"
@@ -59,6 +61,18 @@ repo_url = "https://github.com/harshineeshree/ledgerlite.git"   # private; clone
 # base_ref = "main"
 # package = "app"
 # tests_dir = "tests"
+
+# [pricing."gemini-3.8-flash"]   # USD per 1M tokens, standard rates from 2027-01-01
+# input = 1.50
+# output = 7.50
+# cache_read = 0.15
+# cache_write = 0.0
+
+# [pricing."gemini-3.1-pro-preview"]   # USD per 1M tokens, prompts up to 200k tokens
+# input = 2.00
+# output = 12.00
+# cache_read = 0.20
+# cache_write = 0.0
 
 # [pricing.claude-opus-5-5]   # USD per 1M tokens
 # input = 4.00

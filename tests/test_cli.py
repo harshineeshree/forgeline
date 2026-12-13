@@ -117,3 +117,16 @@ def test_doctor_reports_every_check_and_fails_if_any_fails(monkeypatch, capsys):
     assert main(["doctor"]) == 1
     out = capsys.readouterr().out.splitlines()
     assert out == ["ok    python: 3.12.9", "FAIL  gh: not logged in"]
+
+
+def test_build_deps_calls_gemini_for_a_gemini_model_and_claude_otherwise(cfg, monkeypatch):
+    from forgeline.llm.anthropic_llm import AnthropicLLM
+    from forgeline.llm.gemini_llm import GeminiLLM
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    gemini = load_config(
+        overrides={"runs_dir": cfg.runs_dir, "db_path": cfg.db_path, "model": "gemini-3.1-pro-preview"}
+    )
+    assert isinstance(build_deps(gemini, LocalPublisher()).llm, GeminiLLM)
+    assert isinstance(build_deps(cfg, LocalPublisher()).llm, AnthropicLLM)

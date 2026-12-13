@@ -2,7 +2,7 @@
 
 **A small agentic software factory: a task with acceptance criteria goes in; a tested, security-scanned, risk-scored pull request comes out, or a clear reason why not.**
 
-> **Demo video:** not recorded yet. It needs a live run with an Anthropic API key.
+> **Demo video:** not recorded yet. It needs a live run with a model API key.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ flowchart LR
   AM & DP --> PC[Prod check] --> DB[(Run store)]
 ```
 
-Four Claude agents (Planner, Tester, Coder, Reviewer) do the work. Plain Python code decides what ships: deterministic gates, an explainable risk score, and a merge step that no agent can reach. More detail is in [docs/architecture.md](docs/architecture.md).
+Four LLM agents (Planner, Tester, Coder, Reviewer), running on Gemini or Claude, do the work. Plain Python code decides what ships: deterministic gates, an explainable risk score, and a merge step that no agent can reach. More detail is in [docs/architecture.md](docs/architecture.md).
 
 ## How a run works
 
@@ -63,11 +63,11 @@ Because `python` is on the allowlist, an agent can run arbitrary code with your 
 
 The benchmark is 24 tasks on the demo app [ledgerlite](https://github.com/harshineeshree/ledgerlite) (8 easy, 8 medium, 5 hard and 3 traps whose description invites hardcoding), each with hidden gate and production suites and a validated reference solution. Seven experiments (E0–E6) cover the full pipeline and one-change ablations. The metrics are success rate with task-level bootstrap confidence intervals, paired McNemar tests against E0, and auto-merge precision across risk thresholds.
 
-**No results yet:** the sweep needs an Anthropic API key. After `forgeline bench` and `forgeline report`, the results table and the threshold chart are written to `bench/results/results.md`.
+**No results yet:** the sweep needs a model API key. After `forgeline bench` and `forgeline report`, the results table and the threshold chart are written to `bench/results/results.md`.
 
 ## Quickstart
 
-**Prerequisites:** Python 3.12+, git, an `ANTHROPIC_API_KEY`, and the `gh` CLI (signed in) for GitHub issue runs.
+**Prerequisites:** Python 3.12+, git, a Gemini API key (or an Anthropic one), and the `gh` CLI (signed in) for GitHub issue runs.
 
 ```bash
 git clone https://github.com/harshineeshree/forgeline.git
@@ -75,9 +75,14 @@ cd forgeline
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev,bench]"
-export ANTHROPIC_API_KEY=...        # Windows PowerShell: $env:ANTHROPIC_API_KEY = "..."
-forgeline doctor                    # checks python, config, scanners, git, gh and the API key
+echo "GEMINI_API_KEY=..." > .env    # gitignored; exporting GEMINI_API_KEY works too
+forgeline doctor                    # checks python, config, scanners, git, gh and the model API
 ```
+
+**Choosing the model:** `model` in `forgeline.toml` picks the provider. A `gemini-*` model calls the Gemini API;
+anything else calls Claude (set `ANTHROPIC_API_KEY`). The default here is `gemini-3.8-flash`, which works on
+Gemini's free tier; `gemini-3.1-pro-preview` is stronger but has no free-tier quota. The Gemini key is read from
+the environment or `.env` and never exported, so commands the agents run cannot see it.
 
 Point `[target] repo_url` in `forgeline.toml` at your copy of ledgerlite (or pass `--repo-url` on each command), then:
 
