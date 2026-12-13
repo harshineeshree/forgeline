@@ -117,10 +117,12 @@ def _default_pricing() -> dict[str, PricingEntry]:
     gemini_pro = PricingEntry(input=2.00, output=12.00, cache_read=0.20, cache_write=0.0)
     # standard rates from 2027-01-01 (introductory rates until then are half)
     gemini_flash = PricingEntry(input=1.50, output=7.50, cache_read=0.15, cache_write=0.0)
+    gemini_flash_lite = PricingEntry(input=0.30, output=2.50, cache_read=0.03, cache_write=0.0)
     return {
         "claude-opus-5-5": opus,
         "gemini-3.1-pro-preview": gemini_pro,
         "gemini-3.8-flash": gemini_flash,
+        "gemini-3.5-flash-lite": gemini_flash_lite,
         "default": opus.model_copy(),
     }
 

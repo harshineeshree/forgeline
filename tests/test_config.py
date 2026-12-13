@@ -52,3 +52,8 @@ def test_default_pricing_covers_the_gemini_model():
 def test_default_pricing_covers_the_free_tier_gemini_flash_model():
     price = load_config().pricing["gemini-3.8-flash"]
     assert (price.input, price.output, price.cache_read, price.cache_write) == (1.50, 7.50, 0.15, 0.0)
+
+
+def test_default_pricing_covers_gemini_flash_lite():
+    price = load_config().pricing["gemini-3.5-flash-lite"]
+    assert (price.input, price.output, price.cache_read, price.cache_write) == (0.30, 2.50, 0.03, 0.0)

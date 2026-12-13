@@ -80,8 +80,8 @@ forgeline doctor                    # checks python, config, scanners, git, gh a
 ```
 
 **Choosing the model:** `model` in `forgeline.toml` picks the provider. A `gemini-*` model calls the Gemini API;
-anything else calls Claude (set `ANTHROPIC_API_KEY`). The default here is `gemini-3.8-flash`, which works on
-Gemini's free tier; `gemini-3.1-pro-preview` is stronger but has no free-tier quota. The Gemini key is read from
+anything else calls Claude (set `ANTHROPIC_API_KEY`). The default here is `gemini-3.5-flash-lite`, the cheapest;
+`gemini-3.8-flash` and `gemini-3.1-pro-preview` are stronger, and Pro has no free-tier quota. The Gemini key is read from
 the environment or `.env` and never exported, so commands the agents run cannot see it.
 
 Point `[target] repo_url` in `forgeline.toml` at your copy of ledgerlite (or pass `--repo-url` on each command), then:

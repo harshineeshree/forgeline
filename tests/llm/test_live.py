@@ -1,6 +1,7 @@
 """Live model calls: opt-in (``pytest -m live``), they need an API key and cost money."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -10,7 +11,8 @@ from forgeline.llm.gemini_llm import GeminiLLM
 from forgeline.secrets import read_secret
 from forgeline.tools.submit import submit_tool_definition
 
-GEMINI_MODEL = "gemini-3.8-flash"  # has free-tier quota; gemini-3.1-pro-preview needs billing
+# the Gemini live tests exercise whatever model forgeline.toml configures
+GEMINI_MODEL = load_config(Path(__file__).resolve().parents[2] / "forgeline.toml").model
 
 
 def _need(name: str) -> None:
@@ -18,6 +20,8 @@ def _need(name: str) -> None:
         read_secret(name)
     except RuntimeError:
         pytest.skip(f"{name} is not set (environment or .env)")
+    if name == "GEMINI_API_KEY" and not GEMINI_MODEL.startswith("gemini"):
+        pytest.skip(f"forgeline.toml configures {GEMINI_MODEL}, not a Gemini model")
 
 
 @pytest.mark.live
