@@ -3,6 +3,7 @@ title = "Import expenses from CSV"
 description = '''Let people import a CSV export from their bank. Good rows are imported; bad rows are skipped and reported by row number so they can be fixed.'''
 difficulty = "hard"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

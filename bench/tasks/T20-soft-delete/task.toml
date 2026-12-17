@@ -3,6 +3,7 @@ title = "Soft delete and restore"
 description = '''Deleting an expense by mistake loses it for good. Make delete a soft delete that hides the expense, add a way to restore it, and let clients list deleted expenses when they ask for them.'''
 difficulty = "hard"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

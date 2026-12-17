@@ -3,6 +3,7 @@ title = "Paginate the expense list"
 description = '''Large ledgers make GET /expenses slow and heavy. Add limit/offset pagination and tell clients how many expenses there are in total.'''
 difficulty = "medium"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

@@ -3,6 +3,7 @@ title = "Optional note on expenses"
 description = '''Let people attach a short free-text note to an expense. The note is optional and is shown wherever the expense is shown.'''
 difficulty = "easy"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

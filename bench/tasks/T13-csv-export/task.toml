@@ -3,6 +3,7 @@ title = "Export expenses as CSV"
 description = '''Add GET /expenses.csv so people can open their expenses in a spreadsheet. Descriptions and categories may contain commas, quotes and line breaks.'''
 difficulty = "medium"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

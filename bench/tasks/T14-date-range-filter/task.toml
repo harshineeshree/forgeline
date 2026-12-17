@@ -3,6 +3,7 @@ title = "Filter expenses by date range"
 description = '''Add from/to query parameters to GET /expenses so people can list the expenses of a trip or a pay period.'''
 difficulty = "medium"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

@@ -3,6 +3,7 @@ title = "Filter expenses by category"
 description = '''Add a category filter to the expense list so people can see, for example, only their Food expenses.'''
 difficulty = "easy"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

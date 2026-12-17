@@ -102,3 +102,16 @@ def test_main_reports_zero_problems_for_valid_tasks(valid_task, origin_repo, cap
     code = main(["--app", str(origin_repo), "--tasks", str(valid_task.parent), "--only", "T00", "--runs", "1"])
     out = capsys.readouterr().out
     assert code == 0 and "ok    T00-multiply" in out and out.rstrip().endswith("0 problems")
+
+
+def test_validation_uses_the_tasks_pinned_commit(valid_task, origin_repo, tmp_path):
+    """A task validated at its pinned commit stays valid after the app's main moves on, even when
+    main already contains the feature the task asks for."""
+    pinned = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=origin_repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    toml = valid_task / "task.toml"
+    toml.write_bytes(toml.read_bytes().replace(b"trap = false\n", f'trap = false\nbase_ref = "{pinned}"\n'.encode()))
+    (origin_repo / "app" / "calc.py").write_bytes(GOOD_IMPL.encode())
+    subprocess.run(["git", "commit", "-qam", "main ships multiply"], cwd=origin_repo, check=True)
+    assert validate_task(valid_task, origin_repo, tmp_path / "work", runs=1) == []

@@ -3,6 +3,7 @@ title = "Multi-currency summary"
 description = '''Expenses can be paid in rupees, dollars or euros. Record the currency of each expense and let the monthly summary be shown in any of the three, using fixed exchange rates and banker's rounding.'''
 difficulty = "hard"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

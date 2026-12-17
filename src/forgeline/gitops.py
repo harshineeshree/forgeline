@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 from pathlib import Path
 
 EXCLUDES = (".forgeline/", ".forgeline_holdout/", ".coverage", ".pytest_cache/", "__pycache__/")
 BOT_NAME = "Forgeline Bot"
 BOT_EMAIL = "forgeline-bot@users.noreply.github.com"
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 class GitError(RuntimeError):
@@ -43,10 +45,27 @@ class Workspace:
     def prepare(cls, repo_url: str, base_ref: str, dest: Path, branch: str) -> Workspace:
         dest = Path(dest).resolve()  # git clone runs in dest.parent: a relative dest would nest inside it
         dest.parent.mkdir(parents=True, exist_ok=True)
-        # Only the base branch, no tags, no shared object store: agents may run `git log`/`git show`, and
-        # other branches of the target (earlier PR branches, anything else pushed there) must stay unreadable.
-        clone = ["clone", "--quiet", "--single-branch", "--no-tags", "--no-local", "--config", "core.autocrlf=false"]
-        run_git([*clone, "--branch", base_ref, repo_url, str(dest)], dest.parent)
+        if FULL_SHA.fullmatch(base_ref):
+            # A pinned commit (benchmark tasks): fetch only it and its history, so commits made after it
+            # (features a task asks for, anything merged since) stay unreadable too.
+            run_git(["init", "--quiet", str(dest)], dest.parent)
+            run_git(["config", "core.autocrlf", "false"], dest)
+            run_git(["remote", "add", "origin", repo_url], dest)
+            run_git(["fetch", "--quiet", "--no-tags", "origin", base_ref], dest)
+            run_git(["checkout", "-q", "--detach", base_ref], dest)
+        else:
+            # Only the base branch, no tags, no shared object store: agents may run `git log`/`git show`, and
+            # other branches of the target (earlier PR branches, anything else pushed there) must stay unreadable.
+            clone = [
+                "clone",
+                "--quiet",
+                "--single-branch",
+                "--no-tags",
+                "--no-local",
+                "--config",
+                "core.autocrlf=false",
+            ]
+            run_git([*clone, "--branch", base_ref, repo_url, str(dest)], dest.parent)
         run_git(["checkout", "-q", "-b", branch], dest)
         exclude = dest / ".git" / "info" / "exclude"
         exclude.parent.mkdir(parents=True, exist_ok=True)

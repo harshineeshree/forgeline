@@ -116,3 +116,35 @@ def test_prepare_fetches_only_the_base_branch(origin_repo, tmp_path):
     with pytest.raises(GitError):
         run_git(["show", "origin/other:secret_solution.py"], ws.path)
     assert "a branch agents must not see" not in run_git(["log", "--all", "--oneline"], ws.path)
+
+
+def _commit(repo, rel, text, message):
+    write(repo / rel, text)
+    run_git(["add", "-A"], repo)
+    run_git(["commit", "-q", "-m", message], repo)
+    return run_git(["rev-parse", "HEAD"], repo).strip()
+
+
+def test_prepare_at_a_pinned_commit_sees_only_its_history(origin_repo, tmp_path):
+    """Benchmark tasks pin the full commit they were validated against; later commits on the target's
+    main (features a task asks for, anything merged since) must not be readable from the workspace."""
+    pinned = run_git(["rev-parse", "HEAD"], origin_repo).strip()
+    later = _commit(origin_repo, "app/later.py", "LATER = True\n", "a commit after the pin")
+    ws = Workspace.prepare(str(origin_repo), pinned, tmp_path / "ws", "forgeline/r1")
+    assert (ws.base_ref, ws.base_sha, ws.branch) == (pinned, pinned, "forgeline/r1")
+    assert run_git(["rev-parse", "--abbrev-ref", "HEAD"], ws.path).strip() == "forgeline/r1"
+    assert run_git(["config", "core.autocrlf"], ws.path).strip() == "false"
+    assert not (ws.path / "app" / "later.py").exists()
+    with pytest.raises(GitError):
+        run_git(["cat-file", "-e", later], ws.path)
+
+
+def test_squash_merge_onto_a_pinned_commit(origin_repo, tmp_path):
+    pinned = run_git(["rev-parse", "HEAD"], origin_repo).strip()
+    _commit(origin_repo, "app/later.py", "LATER = True\n", "a commit after the pin")
+    ws = Workspace.prepare(str(origin_repo), pinned, tmp_path / "ws", "forgeline/r1")
+    write(ws.path / "app" / "calc.py", "def add(a, b):\n    return b + a\n")
+    ws.commit_all("refactor: swap operands")
+    merged = ws.squash_merge_into_base("squash")
+    assert run_git(["rev-parse", f"{merged}^"], ws.path).strip() == pinned
+    assert "b + a" in run_git(["show", f"{merged}:app/calc.py"], ws.path)

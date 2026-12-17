@@ -3,6 +3,7 @@ title = "Normalise category names"
 description = '''People type categories inconsistently ("food", " Food ", "FOOD"), which splits one category into several. Normalise the name when an expense is created.'''
 difficulty = "easy"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

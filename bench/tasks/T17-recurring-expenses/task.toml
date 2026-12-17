@@ -3,6 +3,7 @@ title = "Recurring expenses"
 description = '''Rent, subscriptions and commutes repeat. Let people define recurring expenses and turn them into ordinary expenses up to a given date, without ever creating the same occurrence twice.'''
 difficulty = "hard"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

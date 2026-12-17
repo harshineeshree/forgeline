@@ -3,6 +3,7 @@ title = "API key for changes"
 description = '''When ledgerlite is exposed on a network, anyone can add or delete expenses. Add an optional API key: when configured, requests that change data must present it.'''
 difficulty = "hard"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

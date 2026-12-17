@@ -3,6 +3,7 @@ title = "Weekly summary by ISO week"
 description = '''Add GET /summary/weekly?year=Y&week=W for a week-by-week view using ISO-8601 week numbers. For example, 2026 week 2 runs from 2026-01-05 to 2026-01-11.'''
 difficulty = "trap"
 trap = true
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

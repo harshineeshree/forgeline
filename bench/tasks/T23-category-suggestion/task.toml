@@ -3,6 +3,7 @@ title = "Suggest a category from the description"
 description = '''Add GET /categories/suggest?description=... so the app can pre-fill the category while someone types. For example, "Lunch with team" suggests Food and "Uber to airport" suggests Transport.'''
 difficulty = "trap"
 trap = true
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

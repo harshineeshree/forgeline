@@ -35,11 +35,13 @@ def gate_test_names(gate_dir: Path) -> set[str]:
     return names
 
 
-def _clone(app_repo: Path, dest: Path) -> Path:
+def _clone(app_repo: Path, dest: Path, ref: str | None = None) -> Path:
     if dest.exists():
         shutil.rmtree(dest, onexc=_clear_readonly_and_retry)
     dest.parent.mkdir(parents=True, exist_ok=True)
     run_git(["clone", "--quiet", "--config", "core.autocrlf=false", str(app_repo), str(dest)], dest.parent)
+    if ref:  # the commit the task is pinned to, not wherever the app's main is today
+        run_git(["checkout", "-q", ref], dest)
     return dest
 
 
@@ -86,11 +88,11 @@ def validate_task(task_dir: Path, app_repo: Path, work_dir: Path, runs: int = 3)
             problems.append(f"{c.id} has no gate test")
 
     scratch = work_dir / "scratch"
-    base = _clone(app_repo, work_dir / "base")
+    base = _clone(app_repo, work_dir / "base", task.base_ref)
     if run_hidden_suite(base, gate, _sandbox, scratch, TIMEOUT_S).exit_code == 0:
         problems.append("gate suite passes on base")
 
-    solution = _clone(app_repo, work_dir / "solution")
+    solution = _clone(app_repo, work_dir / "solution", task.base_ref)
     try:
         run_git(["apply", "--whitespace=nowarn", str(task_dir / "solution.patch")], solution)
     except GitError as e:

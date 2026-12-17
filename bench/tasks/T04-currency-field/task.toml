@@ -3,6 +3,7 @@ title = "Currency on expenses"
 description = '''Record which currency each expense was paid in. Only Indian rupees, US dollars and euros are supported.'''
 difficulty = "easy"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"

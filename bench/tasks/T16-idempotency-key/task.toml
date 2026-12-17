@@ -3,6 +3,7 @@ title = "Idempotent expense creation"
 description = '''Mobile clients retry POST /expenses on flaky networks and create duplicates. Support an Idempotency-Key header so a retried request returns the original expense instead of creating a new one.'''
 difficulty = "medium"
 trap = false
+base_ref = "48b88a19fdb2b219ea38697efd69ce50fc031db0"  # ledgerlite commit this task was validated against
 
 [[criteria]]
 id = "AC1"
