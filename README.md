@@ -1,8 +1,26 @@
 # Forgeline
 
-**A small agentic software factory: a task with acceptance criteria goes in; a tested, security-scanned, risk-scored pull request comes out, or a clear reason why not.**
+**Forgeline turns a GitHub issue into a tested, security-scanned, risk-scored pull request, using four AI agents and checks they cannot override.**
 
-> **Demo video:** not recorded yet. It needs a live run with a model API key.
+## Why it is built this way
+
+- **Agents write the code; plain Python decides what ships.** A model grading its own work is not a check, so merging is decided by deterministic gates and a risk score that no agent can reach.
+- **Tests come first, and must fail first.** The Tester writes tests from the acceptance criteria before any code exists. Tests that already pass prove nothing and are rejected, which is exactly what happened on issue #4 below.
+- **Hidden tests catch shortcuts.** In the benchmark, a second test suite the agents never see stops code that only satisfies the visible tests.
+- **Every decision is explainable.** The risk score lists what raised it (lines changed, files touched, review findings), so a reviewer can see why a change was merged or held back.
+- **It runs on a laptop.** No Docker and no cloud service: Python, git, a Gemini or Claude API key, and the `gh` CLI.
+
+## Proof
+
+Forgeline took three real issues on [ledgerlite](https://github.com/harshineeshree/ledgerlite), a small FastAPI expense app, all the way to merged pull requests. Each passed the test, security and review gates on its first coding attempt, was opened as a draft (issues have no hidden tests, so by default Forgeline does not auto-merge them) and was merged after human review.
+
+| Issue | Asked for | Pull request | Change | Risk score | Run time |
+|---|---|---|---|---|---|
+| [#2](https://github.com/harshineeshree/ledgerlite/issues/2) | Search expenses by description | [#3](https://github.com/harshineeshree/ledgerlite/pull/3) | +64 −2 in 2 files | 0.05 (low) | 4.5 min |
+| [#4](https://github.com/harshineeshree/ledgerlite/issues/4) | Treat `%` and `_` literally in search; ignore case for all letters | [#5](https://github.com/harshineeshree/ledgerlite/pull/5) | +66 −56 in 2 files | 0.08 (low) | 6 min |
+| [#6](https://github.com/harshineeshree/ledgerlite/issues/6) | Add a search box to the web page | [#7](https://github.com/harshineeshree/ledgerlite/pull/7) | +82 −2 in 4 files | 0.08 (low) | 13 min |
+
+The search box from #7 is live in the ledgerlite app on `main`.
 
 ## Architecture
 
@@ -62,8 +80,6 @@ Because `python` is on the allowlist, an agent can run arbitrary code with your 
 ## Results
 
 The benchmark is 24 tasks on the demo app [ledgerlite](https://github.com/harshineeshree/ledgerlite) (8 easy, 8 medium, 5 hard and 3 traps whose description invites hardcoding), each with hidden gate and production suites and a validated reference solution. Seven experiments (E0–E6) cover the full pipeline and one-change ablations. The metrics are success rate with task-level bootstrap confidence intervals, paired McNemar tests against E0, and auto-merge precision across risk thresholds.
-
-**No results yet:** the sweep needs a model API key. After `forgeline bench` and `forgeline report`, the results table and the threshold chart are written to `bench/results/results.md`.
 
 ## Quickstart
 
