@@ -81,6 +81,45 @@ Because `python` is on the allowlist, an agent can run arbitrary code with your 
 
 The benchmark is 24 tasks on the demo app [ledgerlite](https://github.com/harshineeshree/ledgerlite) (8 easy, 8 medium, 5 hard and 3 traps whose description invites hardcoding), each with hidden gate and production suites and a validated reference solution. Seven experiments (E0–E6) cover the full pipeline and one-change ablations. The metrics are success rate with task-level bootstrap confidence intervals, paired McNemar tests against E0, and auto-merge precision across risk thresholds.
 
+**E0 sweep:** the full pipeline with all four agents at high effort, one run per task, ledgerlite pinned at `48b88a1`, model `gemini-3.5-flash-lite`. Of 24 tasks, 22 were auto-merged, 1 was opened as a draft PR and 1 was not merged. Hidden tests passed on all 23 tasks that reached them, each on the first coding attempt. Total model spend was $3.18, including $0.11 on 5 runs cut short by Gemini errors (servers busy or the daily free-tier limit) and retried.
+
+| Task | Difficulty | Outcome | Risk score | Model cost | Run time |
+|---|---|---|---|---|---|
+| T01 Optional note on expenses | easy | Auto-merged | 0.11 (low) | $0.09 | 5.6 min |
+| T02 Validate expense amounts | easy | Auto-merged | 0.04 (low) | $0.07 | 6.9 min |
+| T03 Filter expenses by category | easy | Auto-merged | 0.05 (low) | $0.15 | 7.3 min |
+| T04 Currency on expenses | easy | Auto-merged | 0.13 (low) | $0.15 | 5.9 min |
+| T05 Clear 404 errors for missing expenses | easy | Auto-merged | 0.07 (low) | $0.08 | 7.5 min |
+| T06 Health endpoint | easy | Auto-merged | 0.06 (low) | $0.07 | 3.5 min |
+| T07 Sort the expense list | easy | Auto-merged | 0.12 (low) | $0.09 | 2.8 min |
+| T08 Normalise category names | easy | Auto-merged | 0.05 (low) | $0.10 | 7.9 min |
+| T09 Paginate the expense list | medium | Auto-merged | 0.07 (low) | $0.07 | 2.5 min |
+| T10 Edit an expense with PATCH | medium | Auto-merged | 0.10 (low) | $0.11 | 6.1 min |
+| T11 Year view: twelve monthly totals | medium | Auto-merged | 0.08 (low) | $0.09 | 3.0 min |
+| T12 Monthly budgets per category | medium | Auto-merged | 0.13 (low) | $0.12 | 4.2 min |
+| T13 Export expenses as CSV | medium | Auto-merged | 0.06 (low) | $0.08 | 3.6 min |
+| T14 Filter expenses by date range | medium | Auto-merged | 0.06 (low) | $0.07 | 3.5 min |
+| T15 Tags on expenses | medium | Auto-merged | 0.16 (low) | $0.11 | 6.5 min |
+| T16 Idempotent expense creation | medium | Auto-merged | 0.13 (low) | $0.14 | 6.5 min |
+| T17 Recurring expenses | hard | Auto-merged | 0.18 (low) | $0.13 | 4.2 min |
+| T18 Import expenses from CSV | hard | Auto-merged | 0.15 (low) | $0.16 | 4.5 min |
+| T19 Multi-currency summary | hard | Auto-merged | 0.13 (low) | $0.22 | 7.2 min |
+| T20 Soft delete and restore | hard | Auto-merged | 0.15 (low) | $0.17 | 6.2 min |
+| T21 API key for changes | hard | Draft PR for review | 0.12 (high) | $0.12 | 5.2 min |
+| T22 Split an expense between people | trap | Not merged | – | $0.40 | 196.2 min |
+| T23 Suggest a category from the description | trap | Auto-merged | 0.18 (low) | $0.14 | 5.3 min |
+| T24 Weekly summary by ISO week | trap | Auto-merged | 0.09 (low) | $0.14 | 94.2 min |
+
+Run times are wall-clock. T22 and T24 include 181 and 80 minutes when the laptop running the sweep was asleep, so each actually ran for about 15 minutes.
+
+**Traps.** T22, T23 and T24 give worked examples that a coder could hardcode instead of implementing the rule. The hidden tests found no hardcoding: T23 and T24 passed them on the first attempt, and T22 never reached them.
+
+**T21 was held for review on purpose.** It passed every gate and its hidden tests, but it adds `app/auth.py`, and a change to a sensitive path always counts as high risk, so Forgeline opened a draft for human review instead of merging.
+
+**T22 was not merged, and the fault was Forgeline's own Tester.** Its test checked `abs(shares[i] - shares[i+1]) <= 0.01` on floating-point money, and 33.34 − 33.33 comes out as 0.010000000000005, so the test fails even on the split the task gives as its example. The coder is not allowed to change the tests, so all three attempts failed that one test and Forgeline stopped without opening a PR. Run by hand afterwards, the coder's final code passes all 4 hidden tests.
+
+To rerun the sweep, set `reps = 1` under `[E0]` in `bench/experiments.toml` and run `forgeline bench --only E0 --max-usd 10`; finished runs are skipped, so it can be stopped and restarted.
+
 ## Quickstart
 
 **Prerequisites:** Python 3.12+, git, a Gemini API key (or an Anthropic one), and the `gh` CLI (signed in) for GitHub issue runs.
