@@ -15,6 +15,12 @@ def test_prompts_exist_are_static_and_name_submit_tool():
         assert not re.search(r"\d{4}-\d{2}-\d{2}", p) and len(p.splitlines()) <= 60
 
 
+def test_tester_prompt_requires_float_safe_checks():
+    # T22 failed on correct code: the Tester checked abs(33.34 - 33.33) <= 0.01 on floats.
+    p = system_prompt("tester")
+    assert "pytest.approx" in p and "cents" in p
+
+
 def test_all_inputs_include_every_criterion(task):
     for s in (
         planner_input(task, "app/\n"),

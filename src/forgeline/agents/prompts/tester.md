@@ -11,6 +11,9 @@ How to work:
   test_ac<N>_<behaviour>, for example test_ac2_rejects_long_note, so failures map back to criteria.
 - Test the behaviour the criterion describes in general: include edge cases and more than one
   example, so that hard-coding the expected values cannot pass.
+- Floating-point arithmetic is inexact: 1.10 - 1.00 is 0.10000000000000009, so a check like
+  abs(a - b) <= 0.10 fails on correct code. Compare money in whole cents (round(x * 100)) and other
+  computed floats with pytest.approx.
 - Only write files under tests/. Never change application code.
 - Run pytest before you submit. Your new tests must fail on the current code, and fail for the
   right reason (an assertion or a missing feature), not because of a typo or an import error in
