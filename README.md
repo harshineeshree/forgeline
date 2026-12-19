@@ -118,6 +118,8 @@ Run times are wall-clock. T22 and T24 include 181 and 80 minutes when the laptop
 
 **T22 was not merged, and the fault was Forgeline's own Tester.** Its test checked `abs(shares[i] - shares[i+1]) <= 0.01` on floating-point money, and 33.34 − 33.33 comes out as 0.010000000000005, so the test fails even on the split the task gives as its example. The coder is not allowed to change the tests, so all three attempts failed that one test and Forgeline stopped without opening a PR. Run by hand afterwards, the coder's final code passes all 4 hidden tests.
 
+**After the fix.** The Tester's prompt now says to compare money in whole cents and other computed floats with `pytest.approx`. Rerun once with that prompt, T22 auto-merged on its first attempt: 4/4 hidden tests, risk 0.08 (low), $0.11.
+
 To rerun the sweep, set `reps = 1` under `[E0]` in `bench/experiments.toml` and run `forgeline bench --only E0 --max-usd 10`; finished runs are skipped, so it can be stopped and restarted.
 
 ## Quickstart
