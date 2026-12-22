@@ -20,7 +20,7 @@ Forgeline took three real issues on [ledgerlite](https://github.com/harshineeshr
 | [#4](https://github.com/harshineeshree/ledgerlite/issues/4) | Treat `%` and `_` literally in search; ignore case for all letters | [#5](https://github.com/harshineeshree/ledgerlite/pull/5) | +66 −56 in 2 files | 0.08 (low) | 6 min |
 | [#6](https://github.com/harshineeshree/ledgerlite/issues/6) | Add a search box to the web page | [#7](https://github.com/harshineeshree/ledgerlite/pull/7) | +82 −2 in 4 files | 0.08 (low) | 13 min |
 
-The search box from #7 is live in the ledgerlite app on `main`.
+The search box from #7 is merged into the ledgerlite app's main branch. Try the app live: https://ledgerlite-uvcv.onrender.com (free instance, so the first load can take about a minute).
 
 ## Architecture
 
