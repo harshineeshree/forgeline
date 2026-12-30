@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forgeline — four agents write the code, plain Python decides what ships</title>
+<meta name="description" content="Forgeline turns a GitHub issue into a tested, security-scanned, risk-scored pull request. Four AI agents write the code; deterministic gates decide what merges.">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" content="Forgeline — four agents write the code, plain Python decides what ships">
+<meta property="og:description" content="A software factory: a GitHub issue becomes a tested, security-scanned, risk-scored pull request. 24 benchmark tasks, three real issues, honest limits.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23081422'/%3E%3Crect x='8' y='8' width='16' height='16' fill='%23ff6a1b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#081422;
+  --bg-2:#0b1a2b;
+  --panel:rgba(255,255,255,.028);
+  --line:rgba(214,229,247,.13);
+  --line-2:rgba(214,229,247,.26);
+  --text:#efe8dc;
+  --body:#c2cfdf;
+  --dim:#8497ad;
+  --accent:#ff6a1b;
+  --accent-dim:rgba(255,106,27,.16);
+  --pass:#3fd3a0;
+  --fail:#ff6b6b;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --gut:clamp(20px,5vw,72px);
+  --maxw:1160px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--body);
+  font-family:var(--sans);font-size:clamp(15.5px,1.05vw,17px);line-height:1.66;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(214,229,247,.055) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(214,229,247,.055) 1px,transparent 1px);
+  background-size:76px 76px;
+  -webkit-mask-image:radial-gradient(120% 80% at 50% 0%,#000 0%,transparent 78%);
+  mask-image:radial-gradient(120% 80% at 50% 0%,#000 0%,transparent 78%);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(70% 45% at 78% -8%,rgba(255,106,27,.13),transparent 70%),
+             radial-gradient(60% 40% at 8% 4%,rgba(63,211,160,.07),transparent 72%);
+}
+main,header,footer{position:relative;z-index:1}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{margin:0;color:var(--text);font-weight:800;letter-spacing:-.03em;line-height:1.02}
+p{margin:0}
+::selection{background:var(--accent);color:#08131f}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+  gap:16px;padding:14px var(--gut);
+  background:rgba(8,20,34,.88);backdrop-filter:blur(14px) saturate(120%);
+  border-bottom:1px solid var(--line);
+}
+.mark{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;
+  letter-spacing:.18em;text-transform:uppercase;color:var(--text);font-weight:700}
+.mark i{width:9px;height:9px;background:var(--accent);display:block;
+  box-shadow:0 0 0 4px var(--accent-dim);animation:breathe 3.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 3px var(--accent-dim)}50%{box-shadow:0 0 0 7px rgba(255,106,27,.05)}}
+.topnav{display:flex;flex-wrap:nowrap;white-space:nowrap;gap:clamp(10px,2.4vw,26px);font-family:var(--mono);font-size:11.5px;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+@media(max-width:620px){
+  .topnav a:not(:last-child){display:none}
+  .topnav{font-size:11px;letter-spacing:.1em}
+}
+.topnav a{padding-bottom:2px;border-bottom:1px solid transparent;transition:color .2s,border-color .2s}
+.topnav a:hover{color:var(--accent);border-color:var(--accent)}
+
+/* ---------- shell ---------- */
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 var(--gut)}
+section{padding:clamp(64px,10vw,124px) 0;border-top:1px solid var(--line);scroll-margin-top:76px}
+.hero{border-top:0;padding-top:clamp(48px,7vw,92px)}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--dim);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.eyebrow b{color:var(--accent);font-weight:700}
+.rule{height:1px;background:var(--line);flex:1;min-width:24px}
+h1{font-size:clamp(2.45rem,7.4vw,5.5rem);margin:22px 0 0;max-width:19ch}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{max-width:62ch;margin-top:26px;font-size:clamp(16px,1.35vw,19px);color:var(--body)}
+.lede strong{color:var(--text);font-weight:600}
+h2{font-size:clamp(1.7rem,3.9vw,3rem);max-width:22ch}
+.kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:18px;display:flex;align-items:center;gap:12px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--accent)}
+.split{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr);gap:clamp(24px,5vw,64px);align-items:start}
+@media(max-width:860px){.split{grid-template-columns:1fr}}
+.body p+p{margin-top:16px}
+.body p{color:var(--body)}
+.body strong{color:var(--text);font-weight:600}
+.body .accent{color:var(--accent);font-weight:600}
+
+/* ---------- buttons ---------- */
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:clamp(26px,3.4vw,34px)}
+.btn{display:inline-flex;align-items:center;gap:11px;font-family:var(--mono);font-size:12px;font-weight:700;
+  letter-spacing:.13em;text-transform:uppercase;padding:15px 22px;border:1px solid transparent;
+  transition:transform .18s ease,background .2s,border-color .2s,color .2s,box-shadow .2s;white-space:nowrap}
+.btn .ar{font-size:14px;line-height:1;transition:transform .2s}
+.btn:hover .ar{transform:translate(2px,-2px)}
+.btn.primary{background:var(--accent);color:#08131f;box-shadow:0 14px 34px -16px rgba(255,106,27,.95)}
+.btn.primary:hover{background:#ff7f3c;transform:translateY(-1px)}
+.btn.ghost{border-color:var(--line-2);color:var(--text);background:rgba(255,255,255,.03)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.btn.sm{padding:11px 16px;font-size:11px}
+.cta-note{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+@media(max-width:540px){
+  .cta{gap:10px}
+  .btn{flex:1 1 100%;justify-content:space-between;padding:15px 18px}
+  .cta-note{flex:1 1 100%;margin-top:2px}
+}
+
+/* ---------- stat strip ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:clamp(34px,5vw,54px);
+  border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0)))}
+.stats div{padding:20px 18px 22px;border-left:1px solid var(--line)}
+.stats div:first-child{border-left:0}
+.stats .n{font-family:var(--sans);font-weight:800;font-size:clamp(1.5rem,3vw,2.3rem);
+  color:var(--text);letter-spacing:-.04em;line-height:1}
+.stats .n span{color:var(--accent)}
+.stats .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--dim);margin-top:10px;line-height:1.5}
+@media(max-width:720px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stats div:nth-child(3){border-left:0}
+  .stats div:nth-child(n+3){border-top:1px solid var(--line)}
+}
+/* ---------- reveal ---------- */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.rv.d1{transition-delay:.09s}.rv.d2{transition-delay:.18s}.rv.d3{transition-delay:.27s}.rv.d4{transition-delay:.36s}
+
+/* ---------- hero lines ---------- */
+.line{display:block;overflow:hidden}
+.line>span{display:block;transform:translateY(105%);transition:transform 1.05s cubic-bezier(.16,.84,.24,1)}
+body.ready .line>span{transform:none}
+.line:nth-child(2)>span{transition-delay:.11s}
+.line:nth-child(3)>span{transition-delay:.22s}
+
+/* ---------- run diagram ---------- */
+.runhead{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:baseline;justify-content:space-between;margin-bottom:clamp(30px,4vw,48px)}
+.trace{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;color:var(--dim);
+  border:1px solid var(--line);padding:7px 12px;display:inline-flex;gap:9px;align-items:center;white-space:nowrap}
+.trace b{color:var(--accent);font-weight:700}
+.rail{position:relative;padding-left:clamp(30px,5vw,54px)}
+.rail-track{position:absolute;left:0;top:6px;bottom:0;width:2px;background:rgba(214,229,247,.19);overflow:hidden}
+.rail-fill{position:absolute;inset:0 0 auto 0;height:0;background:linear-gradient(180deg,rgba(255,106,27,.75),var(--accent));
+  box-shadow:0 0 18px rgba(255,106,27,.45)}
+.rail-dot{position:absolute;left:0;top:0;width:12px;height:12px;margin-left:-5px;margin-top:-5px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 0 4px rgba(255,106,27,.18),0 0 22px rgba(255,106,27,.75);
+  transition:background .3s,box-shadow .3s}
+.rail-dot.done{background:var(--pass);box-shadow:0 0 0 4px rgba(63,211,160,.18),0 0 22px rgba(63,211,160,.6)}
+.step{position:relative;margin-bottom:14px;border:1px solid var(--line);background:rgba(11,26,43,.66);
+  padding:clamp(15px,2vw,20px) clamp(16px,2.4vw,24px);
+  transition:border-color .45s,background .45s,transform .45s,box-shadow .45s;opacity:.55}
+.step.on{opacity:1;border-color:var(--line-2);background:rgba(255,255,255,.05)}
+.step.on.lit{border-color:rgba(255,106,27,.45);box-shadow:0 0 0 1px rgba(255,106,27,.12),0 18px 40px -30px rgba(255,106,27,.9)}
+.step .tag{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-family:var(--mono);
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.step .tag b{color:var(--accent);font-weight:700}
+.step .tag .who{color:var(--text);font-weight:700;letter-spacing:.13em}
+.step h3{font-size:clamp(1.05rem,1.6vw,1.3rem);letter-spacing:-.015em;font-weight:700;margin:9px 0 0;line-height:1.25}
+.step p{font-size:.94rem;color:var(--dim);margin-top:7px;max-width:70ch}
+.step p b{color:var(--body);font-weight:500}
+.step.issue{border-color:rgba(255,106,27,.4);background:linear-gradient(100deg,rgba(255,106,27,.1),rgba(255,106,27,0) 70%);opacity:1}
+.step.pr{border-color:rgba(63,211,160,.45);background:linear-gradient(100deg,rgba(63,211,160,.11),rgba(63,211,160,0) 70%);opacity:1}
+.gates{border:1px dashed var(--line-2);padding:clamp(14px,2vw,18px);margin:14px 0;background:rgba(255,255,255,.018)}
+.gates .gt{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+.gate{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;padding:10px 0;border-top:1px solid var(--line);
+  opacity:.52;transition:opacity .4s,border-color .4s}
+.gate:first-of-type{border-top:0}
+.gate.on{opacity:1}
+.gate .g{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--pass)}
+.gate.on .g::before{content:"✓ ";color:var(--pass)}
+.gate .d{font-size:.9rem;color:var(--dim)}
+.gate .d b{color:var(--body);font-weight:500}
+@media(max-width:560px){.gate{grid-template-columns:1fr;gap:4px}}
+.retry{position:relative;border-left:2px solid var(--fail);margin:6px 0 18px;padding:12px 92px 12px 16px;
+  background:linear-gradient(90deg,rgba(255,107,107,.09),transparent 70%);opacity:.45;transition:opacity .5s}
+.retry.on{opacity:1}
+.retry .rt{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--fail)}
+.retry p{font-size:.9rem;color:var(--dim);margin-top:6px}
+.retry svg{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:64px;height:38px;overflow:visible}
+.retry path{fill:none;stroke:var(--fail);stroke-width:1.6;stroke-dasharray:90;stroke-dashoffset:90}
+.retry.on path{animation:draw 1.1s .15s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media(max-width:700px){.retry svg{display:none}}
+.decision{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.decision div{border:1px solid var(--line);padding:14px 16px;background:rgba(255,255,255,.03)}
+.decision .t{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+.decision .a .t{color:var(--pass)}
+.decision .b .t{color:var(--accent)}
+.decision p{font-size:.88rem;color:var(--dim);margin-top:6px}
+@media(max-width:560px){.decision{grid-template-columns:1fr}}
+/* ---------- big result ---------- */
+.result{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,52px);align-items:end;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:clamp(22px,3.4vw,36px) 0;
+  margin:clamp(26px,4vw,44px) 0}
+.bignum{font-weight:800;letter-spacing:-.06em;line-height:.82;color:var(--text);font-size:clamp(3.4rem,10vw,7rem)}
+.bignum span{color:var(--accent)}
+.result .rl{font-size:.96rem;color:var(--dim);max-width:54ch}
+.result .rl b{display:block;color:var(--text);font-size:clamp(1.02rem,1.7vw,1.3rem);
+  letter-spacing:-.015em;font-weight:600;margin-bottom:10px;line-height:1.3}
+@media(max-width:700px){.result{grid-template-columns:1fr;gap:18px}}
+
+.breakdown{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);margin:0 0 clamp(26px,4vw,40px)}
+.breakdown div{padding:16px 16px 18px;border-left:1px solid var(--line)}
+.breakdown div:first-child{border-left:0}
+.breakdown .n{font-weight:800;font-size:1.5rem;color:var(--text);letter-spacing:-.03em;line-height:1}
+.breakdown .n.pass{color:var(--pass)}.breakdown .n.hold{color:var(--accent)}.breakdown .n.fail{color:var(--fail)}
+.breakdown .l{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-top:9px;line-height:1.5}
+@media(max-width:700px){.breakdown{grid-template-columns:1fr 1fr}
+  .breakdown div:nth-child(3){border-left:0}
+  .breakdown div:nth-child(n+3){border-top:1px solid var(--line)}}
+
+/* ---------- tables ---------- */
+.tablewrap{margin-top:22px;border:1px solid var(--line);overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.92rem}
+th{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
+  text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.03);white-space:nowrap}
+td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--body)}
+tr:last-child td{border-bottom:0}
+tbody tr{opacity:0;transform:translateY(10px);transition:opacity .55s,transform .55s}
+tbody tr.in{opacity:1;transform:none}
+td a{color:var(--text);border-bottom:1px solid rgba(255,106,27,.55)}
+td a:hover{color:var(--accent);border-color:var(--accent)}
+td.num{font-family:var(--mono);font-size:.86rem;color:var(--text);white-space:nowrap}
+td .plus{color:var(--pass)}td .minus{color:var(--fail)}
+.pill{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  padding:3px 8px;border:1px solid var(--line-2);color:var(--dim);white-space:nowrap}
+.pill.low{color:var(--pass);border-color:rgba(63,211,160,.4)}
+.pill.hold{color:var(--accent);border-color:rgba(255,106,27,.45)}
+.pill.no{color:var(--fail);border-color:rgba(255,107,107,.45)}
+
+/* ---------- notes / cards ---------- */
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:clamp(22px,3vw,32px);align-items:start}
+@media(max-width:820px){.notes{grid-template-columns:1fr}}
+.note{border:1px solid var(--line);padding:clamp(18px,2.4vw,26px);background:var(--panel);position:relative;overflow:hidden}
+.note::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent);opacity:.7}
+.note.green::before{background:var(--pass)}
+.note.red::before{background:var(--fail)}
+.note h3{font-size:1.02rem;font-weight:700;letter-spacing:-.01em;line-height:1.35;margin-bottom:10px}
+.note p{font-size:.92rem;color:var(--dim)}
+.note p+p{margin-top:9px}
+.note code{font-family:var(--mono);font-size:.84em;color:var(--text);background:rgba(255,255,255,.06);padding:1px 5px}
+.attempt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;padding:5px 9px;border:1px solid var(--line-2);color:var(--dim)}
+.chip.x{color:var(--fail);border-color:rgba(255,107,107,.4)}
+.chip.ok{color:var(--pass);border-color:rgba(63,211,160,.45)}
+
+/* ---------- safety grid ---------- */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:clamp(24px,4vw,40px)}
+.grid3>div{background:var(--bg);padding:clamp(18px,2.4vw,26px)}
+.grid3 h3{font-size:.98rem;font-weight:700;margin-bottom:8px;letter-spacing:-.01em;line-height:1.3}
+.grid3 p{font-size:.9rem;color:var(--dim)}
+.grid3 p b{color:var(--body);font-weight:500}
+@media(max-width:880px){.grid3{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.grid3{grid-template-columns:1fr}}
+
+/* ---------- limits ---------- */
+.limits{display:grid;grid-template-columns:repeat(2,1fr);gap:0 clamp(24px,5vw,64px);margin-top:clamp(24px,4vw,40px)}
+.limit{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:20px 0;border-top:1px solid var(--line)}
+.limit .i{font-family:var(--mono);font-size:11px;color:var(--accent);padding-top:3px}
+.limit h3{font-size:.98rem;font-weight:700;line-height:1.4;margin-bottom:6px}
+.limit p{font-size:.9rem;color:var(--dim)}
+@media(max-width:760px){.limits{grid-template-columns:1fr}}
+
+/* ---------- footer ---------- */
+footer{border-top:1px solid var(--line);padding:clamp(44px,6vw,72px) 0 clamp(40px,6vw,64px)}
+.links{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.links a{background:var(--bg);padding:clamp(18px,2.6vw,26px);display:flex;flex-direction:column;gap:8px;
+  transition:background .3s}
+.links a:hover{background:rgba(255,106,27,.07)}
+.links .t{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.links .t .ar{color:var(--accent);font-size:13px;line-height:1;transition:transform .2s}
+.links a:hover .ar{transform:translate(2px,-2px)}
+.links .u{color:var(--text);font-size:1rem;font-weight:600;letter-spacing:-.01em;word-break:break-word}
+.links a:hover .u{color:var(--accent)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;font-family:var(--mono);font-size:11px;
+  letter-spacing:.09em;color:var(--dim);text-transform:uppercase}
+.meta span{display:flex;align-items:center;gap:8px}
+.meta span::before{content:"";width:5px;height:5px;background:var(--accent);opacity:.8}
+.small a{color:var(--accent);border-bottom:1px solid rgba(255,106,27,.45)}
+.small a:hover{color:#ff8b4d}
+.small{font-size:.86rem;color:var(--dim);margin-top:26px;max-width:66ch}
+@media(max-width:760px){.links{grid-template-columns:1fr}}
+
+/* ---------- motion off ---------- */
+@media(prefers-reduced-motion:reduce){
+  .rv{opacity:1!important;transform:none!important}
+  .line>span{transform:none!important}
+  .step,.gate,.retry,tbody tr{opacity:1!important;transform:none!important}
+  .retry path{stroke-dashoffset:0!important;animation:none!important}
+  .mark i{animation:none!important}
+  *{transition-duration:.001s!important;animation-duration:.001s!important}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="mark"><i></i>Forgeline</div>
+  <nav class="topnav">
+    <a href="#run">how a run works</a>
+    <a href="#benchmark">benchmark</a>
+    <a href="#limits">limits</a>
+    <a href="https://github.com/harshineeshree/forgeline" target="_blank" rel="noopener">code ↗</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="wrap">
+    <div class="eyebrow">
+      <b>software factory</b>
+      <span class="rule"></span>
+      <span>24 benchmark tasks · 4 agents · one laptop</span>
+    </div>
+
+    <h1>
+      <span class="line"><span>Four agents write</span></span>
+      <span class="line"><span>the code. <em>Plain Python</em></span></span>
+      <span class="line"><span>decides what ships.</span></span>
+    </h1>
+
+    <p class="lede">Forgeline takes a GitHub issue and carries it to a pull request: a Planner, a Tester, a Coder and a
+      Reviewer do the work, then deterministic gates decide whether the change is <strong>merged</strong>,
+      <strong>held for a human</strong>, or <strong>thrown away</strong>. No agent can merge. No agent can grade itself.</p>
+
+    <div class="cta rv">
+      <a class="btn primary" href="https://ledgerlite-uvcv.onrender.com" target="_blank" rel="noopener">
+        Try the live app <span class="ar">↗</span>
+      </a>
+      <a class="btn ghost" href="https://github.com/harshineeshree/forgeline" target="_blank" rel="noopener">
+        Read the code <span class="ar">↗</span>
+      </a>
+      <span class="cta-note">the app is the demo · free server, first load can take a minute</span>
+    </div>
+
+    <div class="stats rv">
+      <div>
+        <div class="n">24<span>/24</span></div>
+        <div class="l">benchmark tasks pass</div>
+      </div>
+      <div>
+        <div class="n">3<span>→3</span></div>
+        <div class="l">real issues, merged PRs</div>
+      </div>
+      <div>
+        <div class="n">0</div>
+        <div class="l">agents with merge rights</div>
+      </div>
+      <div>
+        <div class="n">$0</div>
+        <div class="l">out of pocket, free Gemini tier</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ IDEA ============ -->
+<section id="idea">
+  <div class="wrap split">
+    <div>
+      <div class="kicker">the one idea</div>
+      <h2>An agent grading its own work is not a check.</h2>
+    </div>
+    <div class="body rv d1">
+      <p>A language model asked whether its own patch is correct will usually say yes. It wrote the patch; it has a
+        reason for every line. So Forgeline never asks. The four agents write code and tests, and then a set of
+        <strong>plain Python gates</strong> reads the result: do the tests fail before the code exists, do they pass
+        after, do the hidden tests pass, does the scanner find a secret, how many files moved.</p>
+      <p>The gates feed a <strong>risk score</strong> that lists what raised it, and a decision step that no agent can
+        reach. A low-risk change whose hidden tests passed is merged. Anything else becomes a draft for a human, or a
+        failed run. <span class="accent">The agents are the labour. The gates are the authority.</span></p>
+      <p>The second rule follows from the first: <strong>tests come first, and must fail first.</strong> The Tester
+        writes them from the acceptance criteria before any code exists. A test that already passes proves nothing,
+        and is rejected, which is exactly what happened on issue #4 below.</p>
+    </div>
+  </div>
+</section>
+<!-- ============ RUN ============ -->
+<section id="run">
+  <div class="wrap">
+    <div class="runhead">
+      <div>
+        <div class="kicker">how a run works</div>
+        <h2>One issue, traced from the ticket to the merge.</h2>
+      </div>
+      <div class="trace"><b>issue #6</b> → PR #7 · ledgerlite · 13 min</div>
+    </div>
+
+    <div class="rail" id="rail">
+      <div class="rail-track"><div class="rail-fill" id="railFill"></div></div>
+      <div class="rail-dot" id="railDot"></div>
+
+      <div class="step issue on">
+        <div class="tag"><b>input</b> <span class="who">GitHub issue</span></div>
+        <h3>“Add a search box to the web page.”</h3>
+        <p>The page is plain HTML, CSS and JavaScript with no build step; the API can already search descriptions.
+          The issue carries the acceptance criteria the Tester will write tests from.</p>
+      </div>
+
+      <div class="step">
+        <div class="tag"><b>orchestrator</b> <span>no model</span></div>
+        <h3>Clone the base branch, cut a branch.</h3>
+        <p>The repo is cloned at its base branch into <b>runs/&lt;run_id&gt;/workspace</b> on a branch called
+          <b>forgeline/&lt;run_id&gt;</b>. Only the base branch is fetched, so other branches and tags stay unreadable to the agents.</p>
+      </div>
+
+      <div class="step">
+        <div class="tag"><b>agent 1</b> <span class="who">Planner</span> <span>· optional</span></div>
+        <h3>Read the repository, submit a plan.</h3>
+        <p>Read-only tools, no write access. A step-by-step plan that the later agents see.</p>
+      </div>
+
+      <div class="step">
+        <div class="tag"><b>agent 2</b> <span class="who">Tester</span> <span>· tester-first</span></div>
+        <h3>Write the tests before the code exists.</h3>
+        <p>One test per acceptance criterion, written under <b>tests/</b> only. The orchestrator commits them, so the
+          Coder that follows cannot quietly edit them.</p>
+      </div>
+
+      <div class="step">
+        <div class="tag"><b>gate</b> <span>red check</span></div>
+        <h3>The new tests must fail on the unchanged code.</h3>
+        <p>A test that already passes tests nothing. If it passes here, the Tester gets one retry.</p>
+      </div>
+
+      <div class="step">
+        <div class="tag"><b>agent 3</b> <span class="who">Coder</span></div>
+        <h3>Change the app. Never the tests.</h3>
+        <p>Each attempt is a fresh session that sees every earlier failure. It writes code; the orchestrator commits it.</p>
+      </div>
+
+      <div class="gates" id="gates">
+        <div class="gt">five gates, run in order, no agent can skip one</div>
+        <div class="gate"><div class="g">test integrity</div><div class="d">If <b>tests/</b> changed, it is restored and the run is marked tampered, which forces the high-risk tier.</div></div>
+        <div class="gate"><div class="g">visible tests</div><div class="d">The repo's own tests plus <b>diff coverage</b> on the lines that changed.</div></div>
+        <div class="gate"><div class="g">security</div><div class="d"><b>bandit</b>, <b>detect-secrets</b> and <b>pip-audit</b> on the changed files; new dependencies must be pinned.</div></div>
+        <div class="gate"><div class="g">holdout</div><div class="d">Hidden tests that live outside the repository, run on a scratch copy. Feedback names only the failed criterion IDs.</div></div>
+        <div class="gate"><div class="g">review</div><div class="d">The Reviewer agent reads the diff: a blocker fails the attempt, a major issue raises the risk score.</div></div>
+      </div>
+
+      <div class="retry" id="retry">
+        <div class="rt">on failure → back to the Coder</div>
+        <p>The failure text goes into the next attempt, up to three. When the attempts run out the run ends as failed
+          and no pull request is opened.</p>
+        <svg viewBox="0 0 64 38" aria-hidden="true"><path d="M60 34 C 60 8, 30 6, 6 6" marker-end=""/><path d="M6 6 l7 -4 M6 6 l7 4" stroke-dasharray="none"/></svg>
+      </div>
+
+      <div class="step">
+        <div class="tag"><b>decision</b> <span>plain python</span></div>
+        <h3>A risk score that explains itself, then one of two outcomes.</h3>
+        <p>Weighted features — lines changed, files touched, review findings, sensitive paths — plus hard rules.
+          <b>app/auth.py</b> in the diff always means high risk.</p>
+        <div class="decision">
+          <div class="a"><div class="t">low risk + holdout passed</div><p>Auto-merge, by orchestrator code.</p></div>
+          <div class="b"><div class="t">anything else</div><p>A draft pull request for a human, or a failed run.</p></div>
+        </div>
+      </div>
+
+      <div class="step pr on">
+        <div class="tag"><b>output</b> <span class="who">pull request</span></div>
+        <h3>PR #7 · +82 −2 in 4 files · risk 0.08 · 13 min</h3>
+        <p>Locally the change is squash-merged. On GitHub the PR is merged only for the exact commit the gates checked
+          (<b>--match-head-commit</b>). An issue run has no hidden tests, so the default is a draft — this one was
+          merged after review.</p>
+        <div class="cta" style="margin-top:16px">
+          <a class="btn primary sm" href="https://ledgerlite-uvcv.onrender.com" target="_blank" rel="noopener">
+            Open the app it changed <span class="ar">↗</span>
+          </a>
+          <a class="btn ghost sm" href="https://github.com/harshineeshree/ledgerlite/pull/7" target="_blank" rel="noopener">
+            See PR #7 <span class="ar">↗</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ============ BENCHMARK ============ -->
+<section id="benchmark">
+  <div class="wrap">
+    <div class="kicker">the benchmark</div>
+    <h2>24 tasks on the demo app, and the two that did not go cleanly.</h2>
+    <p class="lede" style="margin-top:20px;max-width:66ch">Every task targets LedgerLite, a small FastAPI + SQLite
+      expense app, and comes with its own hidden gate and production suites. The sweep is experiment <b>E0</b>: the
+      full pipeline, all four agents at high effort, one run per task, LedgerLite pinned at <b>48b88a1</b>,
+      model <b>gemini-3.5-flash-lite</b>.</p>
+
+    <div class="result">
+      <div class="bignum">24<span>/24</span></div>
+      <div class="rl">
+        <b>Tasks that pass, counted honestly.</b>
+        The sweep itself auto-merged 22. T21 passed every gate and was held for review on purpose. T22 failed on a bug
+        in Forgeline's own Tester, was fixed, and passed when rerun once.
+      </div>
+    </div>
+
+    <div class="breakdown">
+      <div><div class="n pass">22</div><div class="l">auto-merged in the sweep</div></div>
+      <div><div class="n hold">1</div><div class="l">draft PR for review</div></div>
+      <div><div class="n fail">1</div><div class="l">not merged</div></div>
+      <div><div class="n">23/23</div><div class="l">hidden suites passed, first attempt</div></div>
+    </div>
+
+    <div class="body rv">
+      <p>The 24 tasks split <strong>8 easy, 8 medium, 5 hard and 3 traps</strong>, and the three traps are written to
+        invite a shortcut: a worked example that a coder could hardcode instead of implementing the rule. The hidden
+        tests found no hardcoding. T23 and T24 passed them on the first attempt; T22 never reached them. Hidden tests
+        passed on all 23 tasks that got that far, each on the first coding attempt.</p>
+    </div>
+
+    <div class="tablewrap rv">
+      <table>
+        <thead><tr><th>task</th><th>difficulty</th><th>outcome</th><th>risk</th><th>cost</th><th>run time</th></tr></thead>
+        <tbody>
+          <tr><td>T21 · API key for changes</td><td>hard</td><td><span class="pill hold">draft for review</span></td><td class="num">0.12</td><td class="num">$0.12</td><td class="num">5.2 min</td></tr>
+          <tr><td>T22 · Split an expense between people</td><td>trap</td><td><span class="pill no">not merged</span> → <span class="pill low">auto-merged after the fix</span></td><td class="num">0.08</td><td class="num">$0.11</td><td class="num">196.2 min</td></tr>
+          <tr><td>T23 · Suggest a category from the description</td><td>trap</td><td><span class="pill low">auto-merged</span></td><td class="num">0.18</td><td class="num">$0.14</td><td class="num">5.3 min</td></tr>
+          <tr><td>T24 · Weekly summary by ISO week</td><td>trap</td><td><span class="pill low">auto-merged</span></td><td class="num">0.09</td><td class="num">$0.14</td><td class="num">94.2 min</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">Run times are wall-clock. T22 and T24 include 181 and 80 minutes when the laptop running the sweep
+      was asleep, so each actually ran for about 15 minutes. The risk column for T22 is from the rerun.</p>
+
+    <div class="notes">
+      <div class="note green">
+        <h3>T21 was held on purpose.</h3>
+        <p>It passed every gate and its hidden tests. It also adds <b>app/auth.py</b>, and a change to a sensitive path
+          always counts as high risk, so Forgeline opened a draft for a human instead of merging.</p>
+        <p>That is the risk score doing its job: the tool that writes the code does not get to decide that touching auth
+          is fine.</p>
+      </div>
+      <div class="note red">
+        <h3>T22 failed on Forgeline's own test, not on the task.</h3>
+        <p>The Tester wrote <code>abs(shares[i] - shares[i+1]) &lt;= 0.01</code> against floating-point money, and
+          33.34 − 33.33 comes out as 0.010000000000005. The test fails on the task's own worked example, the Coder is
+          not allowed to touch tests, and all three attempts died on that one assertion.</p>
+        <p>The fix was in the Tester's prompt: compare money in whole paise, and other computed floats with
+          <code>pytest.approx</code>. Rerun once, T22 auto-merged on its first attempt with 4/4 hidden tests.</p>
+        <div class="attempt"><span class="chip x">attempt 1 ✗</span><span class="chip x">attempt 2 ✗</span><span class="chip x">attempt 3 ✗</span><span class="chip ok">rerun ✓ 4/4</span></div>
+      </div>
+    </div>
+
+    <p class="small">The run store prices every call at list rates: <b>$3.18</b> for the whole sweep, including $0.11
+      on five runs Gemini cut short and that were retried. On the free tier the bill was zero; that figure is what the
+      tokens would have cost. Seven experiments (E0–E6) cover the full pipeline and one-change ablations, scored with
+      task-level bootstrap confidence intervals, paired McNemar tests against E0, and auto-merge precision across risk
+      thresholds.</p>
+  </div>
+</section>
+<!-- ============ ISSUES ============ -->
+<section id="issues">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <div class="kicker">on a real repository</div>
+        <h2>Three real issues. Three merged pull requests.</h2>
+      </div>
+      <div class="body rv d1">
+        <p>These are not benchmark tasks. They are issues opened on the app, handed to Forgeline, and merged on
+          <strong>15 December 2026</strong>. Each passed the test, security and review gates on its first coding attempt.</p>
+        <p>Issues have no hidden tests, so by default Forgeline opens a <strong>draft</strong> rather than auto-merging.
+          All three were read and merged by a human. Issue #4 is the one where the red check did its job: the Tester's
+          first tests already passed on the unchanged code, so they were rejected and had to be rewritten.</p>
+      </div>
+    </div>
+
+    <div class="tablewrap rv">
+      <table>
+        <thead><tr><th>issue</th><th>asked for</th><th>pull request</th><th>change</th><th>risk</th><th>run time</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><a href="https://github.com/harshineeshree/ledgerlite/issues/2" target="_blank" rel="noopener">#2</a></td>
+            <td>Search expenses by description</td>
+            <td><a href="https://github.com/harshineeshree/ledgerlite/pull/3" target="_blank" rel="noopener">#3 ↗</a> merged</td>
+            <td class="num"><span class="plus">+64</span> <span class="minus">−2</span> · 2 files</td>
+            <td class="num"><span class="pill low">0.05 low</span></td>
+            <td class="num">4.5 min</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/harshineeshree/ledgerlite/issues/4" target="_blank" rel="noopener">#4</a></td>
+            <td>Treat % and _ literally in search; ignore case for all letters</td>
+            <td><a href="https://github.com/harshineeshree/ledgerlite/pull/5" target="_blank" rel="noopener">#5 ↗</a> merged</td>
+            <td class="num"><span class="plus">+66</span> <span class="minus">−56</span> · 2 files</td>
+            <td class="num"><span class="pill low">0.08 low</span></td>
+            <td class="num">6 min</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/harshineeshree/ledgerlite/issues/6" target="_blank" rel="noopener">#6</a></td>
+            <td>Add a search box to the web page</td>
+            <td><a href="https://github.com/harshineeshree/ledgerlite/pull/7" target="_blank" rel="noopener">#7 ↗</a> merged</td>
+            <td class="num"><span class="plus">+82</span> <span class="minus">−2</span> · 4 files</td>
+            <td class="num"><span class="pill low">0.08 low</span></td>
+            <td class="num">13 min</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">PR #7 is the search box on the live app. LedgerLite runs on a free Render instance, so the first
+      load can take about a minute: <a href="https://ledgerlite-uvcv.onrender.com" target="_blank" rel="noopener">try it at ledgerlite-uvcv.onrender.com ↗</a></p>
+  </div>
+</section>
+
+<!-- ============ SAFETY ============ -->
+<section id="safety">
+  <div class="wrap">
+    <div class="kicker">the safety model</div>
+    <h2>What the gates refuse to trust.</h2>
+    <div class="grid3 rv">
+      <div>
+        <h3>No merge authority for agents</h3>
+        <p>No agent has a git-write, push or merge tool. Only orchestrator code merges, and on GitHub only for the
+          exact head commit the gates checked.</p>
+      </div>
+      <div>
+        <h3>Hidden tests stay hidden</h3>
+        <p>The holdout suites never enter the target repo, the agent workspace or any prompt. They run with isolated
+          pytest, and a skipped hidden test counts as a failure.</p>
+      </div>
+      <div>
+        <h3>Scanners cannot be switched off</h3>
+        <p>bandit, detect-secrets and pip-audit run in isolated mode, so a module planted in the repo cannot replace
+          them. They ignore <b># nosec</b> and allowlist comments.</p>
+      </div>
+      <div>
+        <h3>Tests cannot be edited</h3>
+        <p>If <b>tests/</b> changed during an attempt it is restored, and the run is marked tampered, which forces the
+          high-risk tier and a human.</p>
+      </div>
+      <div>
+        <h3>Keys do not reach the agents</h3>
+        <p>Agent commands get an allowlist of environment variables, so API keys and tokens set in your shell are not
+          passed down. bash runs argv without a shell and rejects shell operators.</p>
+      </div>
+      <div>
+        <h3>Budgets are enforced</h3>
+        <p>A USD ceiling per run, turn limits per role, and a required <b>--max-usd</b> for benchmark sweeps.</p>
+      </div>
+    </div>
+
+    <div class="note red" style="margin-top:22px">
+      <h3>The limit of all of it: there is no container.</h3>
+      <p>Agents run commands on your machine, as your user. Because <b>python</b> is on the executable allowlist, an
+        agent can run arbitrary code with your permissions, including reading any file your user can read, such as the
+        <b>gh</b> CLI's stored token or a git credential store. Forgeline is built to be run on a machine or account
+        where that is acceptable. It is not a sandbox and does not pretend to be one.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LIMITS ============ -->
+<section id="limits">
+  <div class="wrap">
+    <div class="kicker">the honest limits</div>
+    <h2>What this does not show.</h2>
+    <div class="limits rv">
+      <div class="limit"><div class="i">01</div><div><h3>One model.</h3><p>Every run used gemini-3.5-flash-lite on a free tier. Nothing here says how Claude, or a stronger Gemini model, would score.</p></div></div>
+      <div class="limit"><div class="i">02</div><div><h3>One repository.</h3><p>All 24 tasks target LedgerLite, a small FastAPI + SQLite app. That says little about a large codebase.</p></div></div>
+      <div class="limit"><div class="i">03</div><div><h3>Small sample.</h3><p>24 tasks, one run each in the sweep. The confidence intervals are wide, and a second sweep can move a task.</p></div></div>
+      <div class="limit"><div class="i">04</div><div><h3>The benchmark is not independent.</h3><p>The tasks, their reference solutions and their hidden suites were written by Claude Code while the factory was being built, so they can share its blind spots.</p></div></div>
+      <div class="limit"><div class="i">05</div><div><h3>A pass is not a safety claim.</h3><p>24 of 24 means these 24 tasks passed these gates. It does not mean the tool is safe, or that it generalises.</p></div></div>
+      <div class="limit"><div class="i">06</div><div><h3>No container isolation.</h3><p>Agent commands run as host processes with your permissions. The guards are allowlists, a scrubbed environment and timeouts, not a sandbox.</p></div></div>
+      <div class="limit"><div class="i">07</div><div><h3>No screenshots on this page.</h3><p>Forgeline's dashboard is a laptop tool and has never been captured, so this page shows no app screens rather than a mock-up of one.</p></div></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="kicker">the code and the run</div>
+    <div class="links rv">
+      <a href="https://github.com/harshineeshree/forgeline" target="_blank" rel="noopener">
+        <span class="t">the factory <span class="ar">↗</span></span>
+        <span class="u">github.com/harshineeshree/forgeline</span>
+      </a>
+      <a href="https://github.com/harshineeshree/ledgerlite" target="_blank" rel="noopener">
+        <span class="t">the demo app <span class="ar">↗</span></span>
+        <span class="u">github.com/harshineeshree/ledgerlite</span>
+      </a>
+      <a href="https://ledgerlite-uvcv.onrender.com" target="_blank" rel="noopener">
+        <span class="t">the live app <span class="ar">↗</span></span>
+        <span class="u">ledgerlite-uvcv.onrender.com</span>
+      </a>
+    </div>
+    <div class="meta">
+      <span>E0 sweep · 24 tasks</span>
+      <span>ledgerlite 48b88a1</span>
+      <span>gemini-3.5-flash-lite</span>
+      <span>december 2026</span>
+    </div>
+    <p class="small">The task files, hidden suites, run store and results are in the repository, so every number on this
+      page can be checked there. Built with Claude Code; the runs use Gemini's free tier.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.body.classList.add('ready');
+
+  /* ---- reveals ---- */
+  var rv = [].slice.call(document.querySelectorAll('.rv'));
+  var rows = [].slice.call(document.querySelectorAll('tbody tr'));
+  if(!('IntersectionObserver' in window) || reduce){
+    rv.forEach(function(e){e.classList.add('in')});
+    rows.forEach(function(e){e.classList.add('in')});
+  } else {
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(en){
+        if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    },{rootMargin:'0px 0px -12% 0px',threshold:.12});
+    rv.forEach(function(e){io.observe(e)});
+
+    var io2 = new IntersectionObserver(function(es){
+      es.forEach(function(en){
+        if(en.isIntersecting){
+          var i = rows.indexOf(en.target);
+          en.target.style.transitionDelay = (i%6)*0.08 + 's';
+          en.target.classList.add('in');
+          io2.unobserve(en.target);
+        }
+      });
+    },{rootMargin:'0px 0px -10% 0px',threshold:.2});
+    rows.forEach(function(e){io2.observe(e)});
+  }
+
+  /* ---- the run rail ---- */
+  var rail = document.getElementById('rail');
+  if(!rail) return;
+  var fill = document.getElementById('railFill');
+  var dot  = document.getElementById('railDot');
+  var steps = [].slice.call(rail.querySelectorAll('.step'));
+  var gates = [].slice.call(rail.querySelectorAll('.gate'));
+  var retry = document.getElementById('retry');
+
+  if(reduce){
+    fill.style.height = '100%';
+    dot.style.top = '100%';
+    steps.forEach(function(s){s.classList.add('on','lit')});
+    gates.forEach(function(g){g.classList.add('on')});
+    if(retry) retry.classList.add('on');
+    return;
+  }
+
+  var ticking = false;
+  function frame(){
+    if(window.__freeze) return;
+    ticking = false;
+    var r = rail.getBoundingClientRect();
+    var h = rail.offsetHeight;
+    var lineY = window.innerHeight * 0.62;          /* activation line */
+    var p = (lineY - r.top) / h;
+    p = Math.max(0, Math.min(1, p));
+
+    fill.style.height = (p * 100) + '%';
+    dot.style.top = (p * 100) + '%';
+    dot.classList.toggle('done', p > 0.97);
+
+    var passed = p * h;
+    steps.forEach(function(s){
+      var mid = s.offsetTop + Math.min(s.offsetHeight * 0.5, 46);
+      var on = mid <= passed + 6;
+      s.classList.toggle('on', on);
+      s.classList.toggle('lit', on && mid > passed - 90);
+    });
+
+    var gTop = gates.length ? gates[0].offsetTop : 0;
+    var gBot = gates.length ? gates[gates.length-1].offsetTop + gates[gates.length-1].offsetHeight : 0;
+    gates.forEach(function(g,i){
+      var at = gTop + (gBot - gTop) * ((i + 0.55) / gates.length);
+      g.classList.toggle('on', at <= passed);
+    });
+
+    if(retry){
+      var rt = retry.offsetTop + retry.offsetHeight * 0.4;
+      if(rt <= passed + 6) retry.classList.add('on');
+    }
+  }
+  function onScroll(){
+    if(!ticking){ ticking = true; requestAnimationFrame(frame); }
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  window.addEventListener('resize', onScroll);
+  frame();
+
+  /* ---- expose a seek hook so the page can be captured frame by frame ---- */
+  window.__rail = function(){ frame(); };
+})();
+</script>
+</body>
+</html>
